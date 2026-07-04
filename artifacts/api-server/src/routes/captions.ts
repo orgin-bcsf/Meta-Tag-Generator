@@ -7,6 +7,7 @@ import {
   ListCaptionHistoryResponse,
 } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
+import { requireAuth } from "../middlewares/requireAuth";
 import OpenAI from "openai";
 
 const router: IRouter = Router();
@@ -15,7 +16,7 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
-router.post("/captions/generate", async (req, res): Promise<void> => {
+router.post("/captions/generate", requireAuth, async (req, res): Promise<void> => {
   const parsed = GenerateCaptionsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -117,7 +118,7 @@ Rules:
   }
 });
 
-router.get("/captions/history", async (req, res): Promise<void> => {
+router.get("/captions/history", requireAuth, async (req, res): Promise<void> => {
   try {
     const history = await db
       .select()
