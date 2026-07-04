@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings } from "lucide-react";
+import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square } from "lucide-react";
 import {
   useGenerateCaptions,
   useListCaptionHistory,
@@ -64,6 +64,98 @@ export default function Dashboard() {
   const [showPricing, setShowPricing] = useState(false);
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
   const [managingSubscription, setManagingSubscription] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.stream.getTracks().forEach((t) => t.stop());
+        recorder.stop();
+      }
+    };
+  }, []);
+
+  async function toggleRecording() {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+
+    if (isPremium === false) {
+      setShowPricing(true);
+      return;
+    }
+
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast({
+        variant: "destructive",
+        title: "Voice input unsupported",
+        description: "Your browser doesn't support audio recording. Try a recent Chrome or Edge.",
+      });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setIsRecording(false);
+
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        if (blob.size === 0) return;
+
+        setIsTranscribing(true);
+        try {
+          const res = await fetch(`${BASE_URL}/api/captions/transcribe`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "audio/webm" },
+            body: blob,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            if (data.error === "premium_required") {
+              setShowPricing(true);
+              return;
+            }
+            throw new Error(data.error || "Transcription failed");
+          }
+          const text = (data.text ?? "").trim();
+          if (text) {
+            setDescription((prev) => (prev ? `${prev.trim()} ${text}` : text));
+            toast({ title: "Transcribed!", description: "Your words were added to the description." });
+          } else {
+            toast({ variant: "destructive", title: "Nothing captured", description: "We couldn't hear anything. Try again." });
+          }
+        } catch (err: any) {
+          toast({ variant: "destructive", title: "Voice input failed", description: err.message });
+        } finally {
+          setIsTranscribing(false);
+        }
+      };
+
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Microphone access needed",
+        description: "Please allow microphone access to use voice input.",
+      });
+    }
+  }
 
   // Check premium status on mount and after checkout redirects
   useEffect(() => {
@@ -164,8 +256,8 @@ export default function Dashboard() {
               <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">CapGen</h1>
-              <p className="text-sm text-muted-foreground font-medium">AI Caption & Hashtag Generator</p>
+              <h1 className="text-2xl font-display font-bold tracking-tight">CapGen</h1>
+              <p className="text-xs text-muted-foreground font-medium tracking-[0.2em] uppercase">Caption Atelier</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -216,19 +308,50 @@ export default function Dashboard() {
       <main className="max-w-6xl mx-auto px-6 sm:px-12 mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <section className="lg:col-span-4 space-y-8">
           <div>
-            <h2 className="text-4xl font-extrabold tracking-tighter mb-4 leading-tight">Create hype.<br />Faster.</h2>
+            <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Craft captions<br /><span className="gold-text italic">worth watching.</span></h2>
             <p className="text-lg text-muted-foreground">Drop your video idea and let AI craft the perfect hook.</p>
           </div>
 
           <form onSubmit={handleGenerate} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
             <div className="space-y-3 relative z-10">
-              <Label htmlFor="description" className="text-base font-semibold">Video Description</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="description" className="text-base font-semibold">Video Description</Label>
+                <button
+                  type="button"
+                  onClick={toggleRecording}
+                  disabled={isTranscribing}
+                  data-testid="button-voice"
+                  aria-label={isRecording ? "Stop recording" : "Record voice"}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-60 ${
+                    isRecording
+                      ? "bg-destructive/15 text-destructive border border-destructive/40 animate-pulse"
+                      : "bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20"
+                  }`}
+                >
+                  {isTranscribing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Transcribing
+                    </>
+                  ) : isRecording ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" />
+                      Stop
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5" />
+                      Speak
+                    </>
+                  )}
+                </button>
+              </div>
               <Textarea
                 id="description"
-                placeholder="What happens in your video? Be descriptive!"
+                placeholder="What happens in your video? Type it out or tap Speak to dictate."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="min-h-[120px] resize-none text-base border-2 focus-visible:ring-primary shadow-inner"
+                className="min-h-[120px] resize-none text-base border-2 focus-visible:ring-primary"
                 data-testid="input-description"
               />
             </div>
@@ -306,7 +429,7 @@ export default function Dashboard() {
             {!isPending && !currentResult && isPremium !== false && (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 py-20">
                 <Sparkles className="w-16 h-16 text-muted-foreground" />
-                <h3 className="text-2xl font-bold">Awaiting your idea</h3>
+                <h3 className="text-2xl font-display font-bold">Awaiting your idea</h3>
                 <p className="max-w-xs text-muted-foreground">Fill out the form and hit generate to see the magic happen.</p>
               </div>
             )}
@@ -314,7 +437,7 @@ export default function Dashboard() {
             {!isPending && currentResult && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-2xl font-bold tracking-tight">Your Results</h3>
+                  <h3 className="text-2xl font-display font-bold tracking-tight">Your Results</h3>
                   <Badge variant="secondary" className="px-3 py-1 text-sm font-semibold capitalize bg-primary/10 text-primary border-primary/20">
                     {currentResult.mood} Vibe
                   </Badge>
@@ -372,7 +495,7 @@ export default function Dashboard() {
       <section className="max-w-6xl mx-auto px-6 sm:px-12 mt-24">
         <div className="flex items-center gap-3 mb-8">
           <HistoryIcon className="w-6 h-6 text-muted-foreground" />
-          <h2 className="text-2xl font-bold tracking-tight">Recent Magic</h2>
+          <h2 className="text-2xl font-display font-bold tracking-tight">Recent Magic</h2>
         </div>
 
         {isHistoryLoading ? (

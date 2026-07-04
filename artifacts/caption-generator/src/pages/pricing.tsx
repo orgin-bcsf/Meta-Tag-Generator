@@ -75,8 +75,8 @@ export default function PricingPage({ onBack }: PricingPageProps) {
               <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">CapGen</h1>
-              <p className="text-sm text-muted-foreground font-medium">AI Caption & Hashtag Generator</p>
+              <h1 className="text-2xl font-display font-bold tracking-tight">CapGen</h1>
+              <p className="text-xs text-muted-foreground font-medium tracking-[0.2em] uppercase">Caption Atelier</p>
             </div>
           </div>
           {onBack && (
@@ -93,9 +93,9 @@ export default function PricingPage({ onBack }: PricingPageProps) {
             <Crown className="w-3.5 h-3.5 mr-1.5" />
             Premium Plan
           </Badge>
-          <h2 className="text-5xl font-extrabold tracking-tighter leading-tight">
+          <h2 className="text-5xl font-display font-bold tracking-tight leading-[1.05]">
             Go viral.<br />
-            <span className="text-primary">Every time.</span>
+            <span className="gold-text italic">Every time.</span>
           </h2>
           <p className="text-xl text-muted-foreground max-w-sm mx-auto">
             Unlock unlimited AI-powered captions and hashtags for just $9/month.
@@ -103,7 +103,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
         </div>
 
         <Card className="border-2 border-primary shadow-2xl shadow-primary/10 relative overflow-hidden">
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary via-pink-400 to-primary" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary/40 via-primary to-primary/40" />
 
           <CardHeader className="pb-6 pt-8 px-8">
             <div className="flex items-center justify-between">
