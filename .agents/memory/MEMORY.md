@@ -1,1 +1,2 @@
 - [Audio/binary uploads with express](audio-upload-express.md) — global express.json() only parses application/json, so route-level express.raw for audio/webm works; used for Whisper transcribe endpoint.
+- [Production deploy topology](production-deploy-topology.md) — two-artifact autoscale deploy; Replit-managed Clerk (host-derived, no key mapping), connector-based Stripe (live keys go in Publish pane), shared-secret Postgres.
