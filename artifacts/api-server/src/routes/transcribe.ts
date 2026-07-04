@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import express from "express";
 import OpenAI, { toFile } from "openai";
 import { requireAuth } from "../middlewares/requireAuth";
+import { transcribeRateLimit } from "../middlewares/aiRateLimit";
 import { storage } from "../storage";
 import { logger } from "../lib/logger";
 
@@ -15,6 +16,7 @@ const openai = new OpenAI({
 router.post(
   "/captions/transcribe",
   requireAuth,
+  transcribeRateLimit,
   express.raw({ type: ["audio/*", "application/octet-stream"], limit: "25mb" }),
   async (req: any, res): Promise<void> => {
     try {

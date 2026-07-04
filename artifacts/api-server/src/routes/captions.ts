@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middlewares/requireAuth";
+import { captionGenerateRateLimit } from "../middlewares/aiRateLimit";
 import { storage } from "../storage";
 import OpenAI from "openai";
 
@@ -18,7 +19,7 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-router.post("/captions/generate", requireAuth, async (req, res): Promise<void> => {
+router.post("/captions/generate", requireAuth, captionGenerateRateLimit, async (req, res): Promise<void> => {
   const clerkId: string = (req as any).userId;
 
   // Check premium status
