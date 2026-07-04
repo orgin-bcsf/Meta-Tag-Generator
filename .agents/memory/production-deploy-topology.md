@@ -18,11 +18,15 @@ per-environment Clerk key mapping is needed** — it just works on the prod doma
 **Payments — connector-based Stripe (NOT env keys).** There is no
 `STRIPE_SECRET_KEY` secret; the server talks to Stripe through the Replit
 connector (`REPLIT_CONNECTORS_HOSTNAME`, `REPL_IDENTITY`). The dev connection is
-test-mode / development-scoped.
-**Why it matters:** for the published app to take *real* payments, the user must
-enter live keys (`pk_live_`/`sk_live_`) in the **Publish pane** — code needs no
-change. Replit copies products/prices from dev Stripe to prod Stripe on deploy.
-Without live keys the app still deploys, but checkout won't charge real cards.
+a Stripe **sandbox** (test mode). Test with card `4242 4242 4242 4242`.
+**Going live (current flow — NO key copy/paste):** in the Publish pane, click
+**Install Stripe app** → this opens the Replit Integrated Payments Marketplace
+app → pick the **live** Stripe account → complete Stripe KYB if the account
+isn't activated → return to Replit and Publish. The app provisions production
+keys automatically; the old copy/paste `pk_live_`/`sk_live_` flow is deprecated
+(legacy pasted connections still work).
+**Why it matters:** don't tell users to fetch/paste live keys from the Stripe
+dashboard — that guidance is stale. Route them to Publish → Install Stripe app.
 
 **DB — Replit Postgres.** `DATABASE_URL` (+ `PG*`) are managed secrets shared
 across dev/prod, so schema pushed in dev is already present in prod. Drizzle uses
