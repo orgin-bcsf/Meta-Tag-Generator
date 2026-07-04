@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: captions
+    description: Caption and hashtag generation
 paths:
   /healthz:
     get:
@@ -24,6 +26,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /captions/generate:
+    post:
+      operationId: generateCaptions
+      tags: [captions]
+      summary: Generate captions and hashtags
+      description: Uses AI to generate 3 caption options and 5 hashtags for short-form video content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptionRequest"
+      responses:
+        "200":
+          description: Generated captions and hashtags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptionResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /captions/history:
+    get:
+      operationId: listCaptionHistory
+      tags: [captions]
+      summary: Get recent generation history
+      description: Returns recent caption generation results
+      responses:
+        "200":
+          description: List of recent results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CaptionHistoryItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +85,79 @@ components:
       required:
         - status
 
+    CaptionRequest:
+      type: object
+      required:
+        - description
+        - mood
+      properties:
+        description:
+          type: string
+          minLength: 5
+          description: Brief description of the video content
+        mood:
+          type: string
+          enum: [energetic, professional, viral, funny, inspirational, chill]
+          description: Desired tone/mood for the captions
+
+    CaptionResult:
+      type: object
+      required:
+        - captions
+        - hashtags
+        - mood
+        - description
+      properties:
+        id:
+          type: integer
+        description:
+          type: string
+        mood:
+          type: string
+        captions:
+          type: array
+          items:
+            type: string
+          description: Three caption options
+        hashtags:
+          type: array
+          items:
+            type: string
+          description: Five trending hashtags
+        createdAt:
+          type: ["string", "null"]
+
+    CaptionHistoryItem:
+      type: object
+      required:
+        - id
+        - description
+        - mood
+        - captions
+        - hashtags
+        - createdAt
+      properties:
+        id:
+          type: integer
+        description:
+          type: string
+        mood:
+          type: string
+        captions:
+          type: array
+          items:
+            type: string
+        hashtags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
