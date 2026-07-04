@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, History as HistoryIcon, Loader2, ArrowRight } from "lucide-react";
+import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings } from "lucide-react";
 import {
   useGenerateCaptions,
   useListCaptionHistory,
   getListCaptionHistoryQueryKey
 } from "@workspace/api-client-react";
+import { useClerk, useUser } from "@clerk/react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,13 +17,82 @@ import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import PricingPage from "./pricing";
+
+const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+type Mood = "energetic" | "professional" | "viral" | "funny" | "inspirational" | "chill";
+
+function UpgradePrompt({ onUpgrade }: { onUpgrade: () => void }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-16 px-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="relative">
+        <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl scale-150" />
+        <div className="relative bg-primary/10 rounded-3xl p-6 border-2 border-primary/20">
+          <Crown className="w-12 h-12 text-primary" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-2xl font-extrabold tracking-tight">Unlock Caption Magic</h3>
+        <p className="text-muted-foreground max-w-xs mx-auto">
+          Generate unlimited viral captions and hashtags with a Premium plan — just $9/month.
+        </p>
+      </div>
+      <div className="space-y-3 w-full max-w-xs">
+        <Button
+          size="lg"
+          className="w-full h-12 font-bold shadow-lg shadow-primary/25 hover:-translate-y-1 transition-transform"
+          onClick={onUpgrade}
+        >
+          <Crown className="mr-2 h-4 w-4" />
+          Upgrade to Premium
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+        <p className="text-xs text-muted-foreground">Cancel anytime. No hidden fees.</p>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { signOut } = useClerk();
+  const { user } = useUser();
   const [description, setDescription] = useState("");
-  type Mood = "energetic" | "professional" | "viral" | "funny" | "inspirational" | "chill";
   const [mood, setMood] = useState<Mood>("energetic");
+  const [showPricing, setShowPricing] = useState(false);
+  const [isPremium, setIsPremium] = useState<boolean | null>(null);
+  const [managingSubscription, setManagingSubscription] = useState(false);
+
+  // Check premium status on mount and after checkout redirects
+  useEffect(() => {
+    async function checkPremium() {
+      try {
+        const res = await fetch(`${BASE_URL}/api/stripe/subscription-status`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setIsPremium(data.isPremium === true);
+        }
+      } catch {
+        setIsPremium(false);
+      }
+    }
+    checkPremium();
+
+    // Handle checkout success redirect
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") {
+      toast({ title: "Welcome to Premium! 🎉", description: "Your subscription is now active." });
+      window.history.replaceState({}, "", window.location.pathname);
+      // Re-check premium status after a short delay (webhook might not have fired yet)
+      setTimeout(checkPremium, 2000);
+    } else if (params.get("checkout") === "cancelled") {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   const generateCaptions = useGenerateCaptions({
     mutation: {
@@ -33,7 +103,11 @@ export default function Dashboard() {
         });
         queryClient.invalidateQueries({ queryKey: getListCaptionHistoryQueryKey() });
       },
-      onError: () => {
+      onError: (error: any) => {
+        if (error?.response?.data?.error === "premium_required" || error?.status === 403) {
+          setShowPricing(true);
+          return;
+        }
         toast({
           variant: "destructive",
           title: "Generation Failed",
@@ -48,11 +122,35 @@ export default function Dashboard() {
   const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
-    
-    generateCaptions.mutate({
-      data: { description, mood }
-    });
+
+    if (isPremium === false) {
+      setShowPricing(true);
+      return;
+    }
+
+    generateCaptions.mutate({ data: { description, mood } });
   };
+
+  async function handleManageSubscription() {
+    setManagingSubscription(true);
+    try {
+      const res = await fetch(`${BASE_URL}/api/stripe/portal`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      if (data.url) window.location.href = data.url;
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Could not open billing portal", description: err.message });
+    } finally {
+      setManagingSubscription(false);
+    }
+  }
+
+  if (showPricing) {
+    return <PricingPage onBack={() => setShowPricing(false)} />;
+  }
 
   const isPending = generateCaptions.isPending;
   const currentResult = generateCaptions.data;
@@ -60,13 +158,57 @@ export default function Dashboard() {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-20">
       <header className="border-b bg-card py-6 px-6 sm:px-12 sticky top-0 z-10 shadow-sm">
-        <div className="max-w-6xl mx-auto flex items-center gap-3">
-          <div className="bg-primary text-primary-foreground p-2 rounded-xl shadow-md rotate-3">
-            <Sparkles className="w-6 h-6" />
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-primary text-primary-foreground p-2 rounded-xl shadow-md rotate-3">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">CapGen</h1>
+              <p className="text-sm text-muted-foreground font-medium">AI Caption & Hashtag Generator</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">CapGen</h1>
-            <p className="text-sm text-muted-foreground font-medium">AI Caption & Hashtag Generator</p>
+          <div className="flex items-center gap-2">
+            {isPremium && (
+              <Badge className="bg-primary/10 text-primary border-primary/20 font-bold px-3 py-1">
+                <Crown className="w-3 h-3 mr-1.5" />
+                Premium
+              </Badge>
+            )}
+            {!isPremium && isPremium !== null && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="font-bold border-primary/30 text-primary hover:bg-primary/5"
+                onClick={() => setShowPricing(true)}
+              >
+                <Crown className="w-3.5 h-3.5 mr-1.5" />
+                Upgrade
+              </Button>
+            )}
+            {isPremium && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="font-semibold text-muted-foreground"
+                onClick={handleManageSubscription}
+                disabled={managingSubscription}
+              >
+                {managingSubscription ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Settings className="w-4 h-4" />
+                )}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="font-semibold text-muted-foreground"
+              onClick={() => signOut()}
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       </header>
@@ -81,7 +223,7 @@ export default function Dashboard() {
           <form onSubmit={handleGenerate} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
             <div className="space-y-3 relative z-10">
               <Label htmlFor="description" className="text-base font-semibold">Video Description</Label>
-              <Textarea 
+              <Textarea
                 id="description"
                 placeholder="What happens in your video? Be descriptive!"
                 value={description}
@@ -107,9 +249,9 @@ export default function Dashboard() {
               </Select>
             </div>
 
-            <Button 
-              type="submit" 
-              className="w-full h-14 text-lg font-bold shadow-md hover:-translate-y-1 transition-transform" 
+            <Button
+              type="submit"
+              className="w-full h-14 text-lg font-bold shadow-md hover:-translate-y-1 transition-transform"
               disabled={isPending || !description.trim()}
               data-testid="button-generate"
             >
@@ -118,6 +260,11 @@ export default function Dashboard() {
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                   Generating...
                 </>
+              ) : isPremium === false ? (
+                <>
+                  <Crown className="mr-2 h-5 w-5" />
+                  Upgrade to Generate
+                </>
               ) : (
                 <>
                   Generate Magic
@@ -125,7 +272,7 @@ export default function Dashboard() {
                 </>
               )}
             </Button>
-            
+
             {/* Decorative background element */}
             <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
           </form>
@@ -152,7 +299,11 @@ export default function Dashboard() {
               </div>
             )}
 
-            {!isPending && !currentResult && (
+            {!isPending && !currentResult && isPremium === false && (
+              <UpgradePrompt onUpgrade={() => setShowPricing(true)} />
+            )}
+
+            {!isPending && !currentResult && isPremium !== false && (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 py-20">
                 <Sparkles className="w-16 h-16 text-muted-foreground" />
                 <h3 className="text-2xl font-bold">Awaiting your idea</h3>
@@ -192,8 +343,8 @@ export default function Dashboard() {
                   <h4 className="font-semibold text-muted-foreground uppercase tracking-wider text-sm">Trending Hashtags</h4>
                   <div className="flex flex-wrap gap-3">
                     {currentResult.hashtags.map((tag, idx) => (
-                      <div 
-                        key={idx} 
+                      <div
+                        key={idx}
                         className="group flex items-center bg-card border-2 rounded-full pl-4 pr-1 py-1 shadow-sm hover:border-primary transition-colors animate-in fade-in zoom-in"
                         style={{ animationDelay: `${(idx * 100) + 400}ms`, animationFillMode: 'both' }}
                       >

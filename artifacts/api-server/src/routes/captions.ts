@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middlewares/requireAuth";
+import { storage } from "../storage";
 import OpenAI from "openai";
 
 const router: IRouter = Router();
@@ -17,6 +18,15 @@ const openai = new OpenAI({
 });
 
 router.post("/captions/generate", requireAuth, async (req, res): Promise<void> => {
+  const clerkId: string = (req as any).userId;
+
+  // Check premium status
+  const user = await storage.getUser(clerkId);
+  if (!user?.isPremium) {
+    res.status(403).json({ error: "premium_required" });
+    return;
+  }
+
   const parsed = GenerateCaptionsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

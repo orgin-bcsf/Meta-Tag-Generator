@@ -661,6 +661,10 @@ importers:
         version: 0.31.10
 
   scripts:
+    dependencies:
+      stripe:
+        specifier: ^18.1.0
+        version: 18.5.0(@types/node@25.9.4)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3039,6 +3043,15 @@ packages:
     resolution: {integrity: sha512-Bkbih3k+IX/GugN8bKWNpwDiI2xkSLOAR+P34W7pjaR8fXyVay/QqztbrvbHZcU1JlfXncmBhuODY5TYY6DXlw==}
     peerDependencies:
       stripe: '> 11'
+
+  stripe@18.5.0:
+    resolution: {integrity: sha512-Hp+wFiEQtCB0LlNgcFh5uVyKznpDjzyUZ+CNVEf+I3fhlYvh7rZruIg+jOwzJRCpy0ZTPMjlzm7J2/M2N6d+DA==}
+    engines: {node: '>=12.*'}
+    peerDependencies:
+      '@types/node': '>=12.x.x'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   stripe@22.3.0:
     resolution: {integrity: sha512-ypO6xjVrMWs9SmIMeHr8naCx3dAQ0clxMdUTxn7Ejd7hmY9meBGfE+N4pVHkf9sUNebAHp6uJo6mV3GxDIc2cA==}
@@ -5710,6 +5723,12 @@ snapshots:
       - bufferutil
       - pg-native
       - utf-8-validate
+
+  stripe@18.5.0(@types/node@25.9.4):
+    dependencies:
+      qs: 6.15.2
+    optionalDependencies:
+      '@types/node': 25.9.4
 
   stripe@22.3.0(@types/node@25.9.4):
     optionalDependencies:
