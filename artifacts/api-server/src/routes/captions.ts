@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db, captionsTable } from "@workspace/db";
 import {
   GenerateCaptionsBody,
@@ -107,6 +107,7 @@ Rules:
     const [saved] = await db
       .insert(captionsTable)
       .values({
+        clerkId,
         description,
         mood,
         captions: parsed_ai.captions,
@@ -131,10 +132,12 @@ Rules:
 });
 
 router.get("/captions/history", requireAuth, async (req, res): Promise<void> => {
+  const clerkId: string = (req as any).userId;
   try {
     const history = await db
       .select()
       .from(captionsTable)
+      .where(eq(captionsTable.clerkId, clerkId))
       .orderBy(desc(captionsTable.createdAt))
       .limit(20);
 

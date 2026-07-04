@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const captionsTable = pgTable("captions", {
   id: serial("id").primaryKey(),
+  clerkId: text("clerk_id").notNull(),
   description: text("description").notNull(),
   mood: text("mood").notNull(),
   captions: text("captions").array().notNull(),
