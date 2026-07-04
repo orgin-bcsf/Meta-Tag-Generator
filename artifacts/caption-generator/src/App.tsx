@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -81,8 +82,33 @@ const clerkAppearance = {
 
 function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background p-4">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-[hsl(35_30%_86%/0.8)] lg:grid-cols-2">
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-background p-4">
+      {/* Ambient animated champagne-gold background */}
+      <motion.div
+        aria-hidden
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[hsl(35_65%_70%/0.35)] blur-3xl"
+        animate={{ x: [0, 40, 0], y: [0, 30, 0], scale: [1, 1.12, 1] }}
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-[hsl(30_55%_74%/0.3)] blur-3xl"
+        animate={{ x: [0, -30, 0], y: [0, -40, 0], scale: [1, 1.15, 1] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 rounded-full bg-[hsl(42_75%_80%/0.25)] blur-3xl"
+        animate={{ x: [0, 50, -20, 0], y: [0, -30, 20, 0] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white/95 shadow-xl ring-1 ring-[hsl(35_30%_86%/0.8)] backdrop-blur-sm lg:grid-cols-2"
+      >
         <div className="relative order-first aspect-video min-w-0 bg-black lg:aspect-auto lg:min-h-full">
           <iframe
             src="/autocaption-promo/"
@@ -95,7 +121,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 items-center justify-center p-6 sm:p-10">
           {children}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
