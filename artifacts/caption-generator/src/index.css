@@ -94,73 +94,73 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* LUXURY "ATELIER" THEME — deep charcoal canvas, champagne-gold accents */
+/* BRIGHT LUXURY "ATELIER" THEME — alabaster canvas, refined champagne-gold accents */
 :root {
-  --button-outline: rgba(212,175,55, .18);
-  --badge-outline: rgba(212,175,55, .12);
+  --button-outline: rgba(197,168,128, .28);
+  --badge-outline: rgba(197,168,128, .18);
 
-  --opaque-button-border-intensity: 9;
+  --opaque-button-border-intensity: -8;
 
-  --elevate-1: rgba(255,255,255, .035);
-  --elevate-2: rgba(255,255,255, .07);
+  --elevate-1: rgba(30,25,20, .025);
+  --elevate-2: rgba(30,25,20, .05);
 
-  /* #121212 charcoal canvas */
-  --background: 0 0% 7%;
-  --foreground: 40 18% 92%;
-  --border: 0 0% 18%;
-  --card: 0 0% 10%;
-  --card-foreground: 40 18% 92%;
-  --card-border: 46 30% 30%;
-  --sidebar: 0 0% 9%;
-  --sidebar-foreground: 40 18% 92%;
-  --sidebar-border: 0 0% 18%;
-  --sidebar-primary: 46 65% 52%;
-  --sidebar-primary-foreground: 0 0% 8%;
-  --sidebar-accent: 0 0% 14%;
-  --sidebar-accent-foreground: 40 18% 92%;
-  --sidebar-ring: 46 65% 52%;
-  --popover: 0 0% 10%;
-  --popover-foreground: 40 18% 92%;
-  --popover-border: 0 0% 20%;
+  /* #FAFAFA alabaster canvas */
+  --background: 0 0% 98%;
+  --foreground: 30 8% 12%;
+  --border: 35 15% 89%;
+  --card: 0 0% 100%;
+  --card-foreground: 30 8% 12%;
+  --card-border: 35 30% 86%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 30 8% 12%;
+  --sidebar-border: 35 15% 89%;
+  --sidebar-primary: 35 38% 64%;
+  --sidebar-primary-foreground: 30 15% 16%;
+  --sidebar-accent: 35 25% 94%;
+  --sidebar-accent-foreground: 30 8% 15%;
+  --sidebar-ring: 35 38% 64%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 30 8% 12%;
+  --popover-border: 35 15% 88%;
 
-  /* #D4AF37 champagne gold */
-  --primary: 46 65% 52%;
-  --primary-foreground: 0 0% 8%;
+  /* #C5A880 refined champagne gold */
+  --primary: 35 38% 64%;
+  --primary-foreground: 30 18% 15%;
 
-  --secondary: 46 20% 16%;
-  --secondary-foreground: 40 18% 92%;
+  --secondary: 35 28% 93%;
+  --secondary-foreground: 30 10% 18%;
 
-  --muted: 0 0% 14%;
-  --muted-foreground: 40 8% 62%;
+  --muted: 35 12% 95%;
+  --muted-foreground: 30 6% 42%;
 
-  --accent: 46 55% 62%;
-  --accent-foreground: 0 0% 8%;
+  --accent: 35 40% 88%;
+  --accent-foreground: 30 15% 18%;
 
-  --destructive: 0 70% 55%;
+  --destructive: 0 65% 52%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 0 0% 22%;
-  --ring: 46 65% 52%;
+  --input: 35 15% 85%;
+  --ring: 35 38% 64%;
 
-  --chart-1: 46 65% 52%;
-  --chart-2: 46 55% 62%;
-  --chart-3: 38 45% 45%;
-  --chart-4: 40 18% 80%;
-  --chart-5: 0 0% 40%;
+  --chart-1: 35 38% 64%;
+  --chart-2: 35 45% 55%;
+  --chart-3: 30 35% 45%;
+  --chart-4: 35 20% 75%;
+  --chart-5: 30 8% 60%;
 
   --app-font-sans: 'Inter', system-ui, sans-serif;
   --app-font-serif: 'Playfair Display', Georgia, serif;
   --app-font-mono: 'Space Mono', monospace;
 
   --radius: 1rem;
-  --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.4);
-  --shadow-xs: 0px 1px 3px 0px rgba(0,0,0,0.45);
-  --shadow-sm: 0px 2px 8px -2px rgba(0,0,0,0.5);
-  --shadow: 0px 6px 20px -6px rgba(0,0,0,0.6);
-  --shadow-md: 0px 10px 30px -8px rgba(0,0,0,0.65);
-  --shadow-lg: 0px 16px 44px -12px rgba(0,0,0,0.7);
-  --shadow-xl: 0px 24px 60px -16px rgba(0,0,0,0.75);
-  --shadow-2xl: 0px 32px 80px -20px rgba(0,0,0,0.8);
+  --shadow-2xs: 0px 1px 2px 0px rgba(30,25,20,0.04);
+  --shadow-xs: 0px 2px 6px -1px rgba(30,25,20,0.05);
+  --shadow-sm: 0px 4px 12px -2px rgba(30,25,20,0.06);
+  --shadow: 0px 8px 24px -6px rgba(30,25,20,0.08);
+  --shadow-md: 0px 12px 32px -8px rgba(30,25,20,0.09);
+  --shadow-lg: 0px 20px 50px -16px rgba(30,25,20,0.12);
+  --shadow-xl: 0px 28px 64px -20px rgba(30,25,20,0.14);
+  --shadow-2xl: 0px 36px 80px -24px rgba(30,25,20,0.16);
 
   --tracking-normal: -0.01em;
   --spacing: 0.25rem;
@@ -182,29 +182,28 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(212, 175, 55, 0.08), transparent),
-      radial-gradient(circle at 100% 100%, rgba(212, 175, 55, 0.04), transparent 40%);
+      radial-gradient(ellipse 90% 55% at 50% -15%, rgba(197, 168, 128, 0.10), transparent),
+      radial-gradient(circle at 100% 0%, rgba(197, 168, 128, 0.05), transparent 45%);
     background-attachment: fixed;
   }
 }
 
 @layer utilities {
-  /* Subtle glowing gold border for premium cards */
+  /* Soft premium border + shadow for luxury cards */
   .luxe-border {
     box-shadow:
-      inset 0 0 0 1px hsl(46 40% 45% / 0.18),
-      0 0 30px -12px hsl(46 65% 52% / 0.25),
+      inset 0 0 0 1px hsl(35 30% 80% / 0.5),
       var(--shadow-lg);
   }
   .luxe-border-strong {
     box-shadow:
-      inset 0 0 0 1px hsl(46 55% 55% / 0.35),
-      0 0 45px -10px hsl(46 65% 52% / 0.4),
+      inset 0 0 0 1px hsl(35 38% 64% / 0.55),
+      0 0 40px -18px hsl(35 45% 55% / 0.35),
       var(--shadow-xl);
   }
-  /* Champagne gold gradient text for display headlines */
+  /* Champagne gold gradient text for display headlines (tuned for white bg) */
   .gold-text {
-    background: linear-gradient(135deg, hsl(46 70% 68%), hsl(46 65% 50%) 60%, hsl(38 50% 42%));
+    background: linear-gradient(135deg, hsl(35 46% 52%), hsl(35 44% 46%) 55%, hsl(30 40% 38%));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
