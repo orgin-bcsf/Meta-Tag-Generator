@@ -1,0 +1,19 @@
+uploads = []
+
+[[generated]]
+id = "_x3B_iYIZ8AOqIsesDBI3"
+uri = "file://artifacts/autocaption-promo/public/images/creator.png"
+type = "image"
+title = "Creator ring light"
+
+[[generated]]
+id = "HziWT9VANDWaHLVGaLeuD"
+uri = "file://artifacts/autocaption-promo/public/images/shapes.png"
+type = "image"
+title = "Gold 3D shapes"
+
+[[outputs]]
+id = "K8Xgc8lcG2LRCesAh-3k_"
+uri = "file://artifacts/autocaption-promo/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
