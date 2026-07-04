@@ -118,6 +118,9 @@ router.get('/stripe/subscription-status', requireAuth, async (req: any, res): Pr
   try {
     const clerkId: string = req.userId;
     const user = await getOrCreateUser(clerkId);
+    // Premium status is per-user and can change at any time (checkout,
+    // cancellation, webhook). Never let the browser cache it.
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ isPremium: user?.isPremium ?? false });
   } catch (err) {
     logger.error({ err }, 'Failed to fetch subscription status');

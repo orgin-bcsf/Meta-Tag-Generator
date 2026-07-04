@@ -23,6 +23,41 @@ const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type Mood = "energetic" | "professional" | "viral" | "funny" | "inspirational" | "chill";
 
+const LANGUAGES: { code: string; label: string }[] = [
+  { code: "auto", label: "Auto-detect" },
+  { code: "en", label: "English" },
+  { code: "hi", label: "Hindi" },
+  { code: "es", label: "Spanish" },
+  { code: "fr", label: "French" },
+  { code: "de", label: "German" },
+  { code: "pt", label: "Portuguese" },
+  { code: "it", label: "Italian" },
+  { code: "ja", label: "Japanese" },
+  { code: "zh", label: "Chinese" },
+  { code: "ko", label: "Korean" },
+  { code: "ar", label: "Arabic" },
+  { code: "ru", label: "Russian" },
+];
+
+// Pick the first audio container/codec the current browser can actually
+// record. Chromium produces webm/opus, Safari produces mp4/aac.
+function pickAudioMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+    "audio/ogg",
+  ];
+  for (const c of candidates) {
+    if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(c)) {
+      return c;
+    }
+  }
+  return undefined;
+}
+
 function UpgradePrompt({ onUpgrade }: { onUpgrade: () => void }) {
   return (
     <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-16 px-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -66,6 +101,7 @@ export default function Dashboard() {
   const [managingSubscription, setManagingSubscription] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [language, setLanguage] = useState("auto");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -99,28 +135,67 @@ export default function Dashboard() {
       return;
     }
 
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err: any) {
+      const name = err?.name;
+      let description = "Please allow microphone access to use voice input.";
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        description =
+          "Microphone access was blocked. Enable it via the padlock icon in your browser's address bar, then try again.";
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        description = "No microphone was found. Connect one and try again.";
+      } else if (name === "NotReadableError") {
+        description = "Your microphone is in use by another app. Close it and try again.";
+      }
+      toast({ variant: "destructive", title: "Microphone access needed", description });
+      return;
+    }
+
+    try {
+      const mimeType = pickAudioMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
 
+      recorder.onerror = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setIsRecording(false);
+        toast({
+          variant: "destructive",
+          title: "Recording error",
+          description: "Something interrupted the recording. Please try again.",
+        });
+      };
+
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setIsRecording(false);
 
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        if (blob.size === 0) return;
+        const blobType = recorder.mimeType || mimeType || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: blobType });
+        if (blob.size === 0) {
+          toast({
+            variant: "destructive",
+            title: "Nothing recorded",
+            description: "We didn't capture any audio. Check your mic and hold Speak a little longer.",
+          });
+          return;
+        }
 
         setIsTranscribing(true);
         try {
-          const res = await fetch(`${BASE_URL}/api/captions/transcribe`, {
+          const params = language !== "auto" ? `?language=${encodeURIComponent(language)}` : "";
+          const res = await fetch(`${BASE_URL}/api/captions/transcribe${params}`, {
             method: "POST",
             credentials: "include",
-            headers: { "Content-Type": "audio/webm" },
+            headers: { "Content-Type": blobType },
             body: blob,
           });
           const data = await res.json();
@@ -145,14 +220,17 @@ export default function Dashboard() {
         }
       };
 
-      recorder.start();
+      // Flush audio in 1s chunks so data is reliably captured across browsers,
+      // rather than depending on a single flush at stop().
+      recorder.start(1000);
       mediaRecorderRef.current = recorder;
       setIsRecording(true);
     } catch {
+      stream.getTracks().forEach((t) => t.stop());
       toast({
         variant: "destructive",
-        title: "Microphone access needed",
-        description: "Please allow microphone access to use voice input.",
+        title: "Recording failed",
+        description: "We couldn't start recording. Please try a recent Chrome, Edge, or Safari.",
       });
     }
   }
@@ -314,8 +392,25 @@ export default function Dashboard() {
 
           <form onSubmit={handleGenerate} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
             <div className="space-y-3 relative z-10">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="description" className="text-base font-semibold">Video Description</Label>
+                <div className="flex items-center gap-2">
+                <Select value={language} onValueChange={setLanguage} disabled={isRecording || isTranscribing}>
+                  <SelectTrigger
+                    className="h-8 w-[132px] text-xs"
+                    data-testid="select-language"
+                    aria-label="Voice language"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGUAGES.map((l) => (
+                      <SelectItem key={l.code} value={l.code} className="text-sm">
+                        {l.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <button
                   type="button"
                   onClick={toggleRecording}
@@ -345,6 +440,7 @@ export default function Dashboard() {
                     </>
                   )}
                 </button>
+                </div>
               </div>
               <Textarea
                 id="description"
