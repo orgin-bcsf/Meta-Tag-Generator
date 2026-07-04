@@ -1,10 +1,29 @@
 import { Router, type IRouter } from 'express';
+import { createClerkClient } from '@clerk/express';
 import { storage } from '../storage';
 import { stripeService } from '../stripeService';
 import { requireAuth } from '../middlewares/requireAuth';
 import { logger } from '../lib/logger';
 
 const router: IRouter = Router();
+
+async function getOrCreateUser(clerkId: string) {
+  let user = await storage.getUser(clerkId);
+  if (!user) {
+    const clerk = createClerkClient({
+      secretKey: process.env.CLERK_SECRET_KEY,
+    });
+    const clerkUser = await clerk.users.getUser(clerkId);
+    const email =
+      clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
+        ?.emailAddress ??
+      clerkUser.emailAddresses[0]?.emailAddress ??
+      '';
+    user = await storage.upsertUser(clerkId, email);
+    logger.info({ clerkId }, 'Auto-created user record on first checkout/status check');
+  }
+  return user;
+}
 
 router.get('/stripe/products', async (_req, res): Promise<void> => {
   try {
@@ -44,11 +63,7 @@ router.post('/stripe/checkout', requireAuth, async (req: any, res): Promise<void
     }
 
     const clerkId: string = req.userId;
-    let user = await storage.getUser(clerkId);
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
+    const user = await getOrCreateUser(clerkId);
 
     let customerId = user.stripeCustomerId;
     if (!customerId) {
@@ -102,7 +117,7 @@ router.post('/stripe/portal', requireAuth, async (req: any, res): Promise<void> 
 router.get('/stripe/subscription-status', requireAuth, async (req: any, res): Promise<void> => {
   try {
     const clerkId: string = req.userId;
-    const user = await storage.getUser(clerkId);
+    const user = await getOrCreateUser(clerkId);
     res.json({ isPremium: user?.isPremium ?? false });
   } catch (err) {
     logger.error({ err }, 'Failed to fetch subscription status');
