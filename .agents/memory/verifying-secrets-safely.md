@@ -22,6 +22,14 @@ secrets — the freshly-restarted workflow process is the source of truth.
 output redaction, unlike echoing a shell variable) to distinguish a genuinely short/truncated
 key from a redaction artifact.
 
+## Gotcha: Replit managed OpenAI proxy rejects whisper-1
+
+The Replit AI Integrations OpenAI proxy returns `400 UNSUPPORTED_MODEL` for `whisper-1`.
+For speech-to-text through the proxy use `gpt-4o-mini-transcribe` with `response_format: "json"`
+(that model only supports the `json` response format). Chat with `gpt-4o-mini` works fine.
+To point the OpenAI SDK at the proxy, set `apiKey: AI_INTEGRATIONS_OPENAI_API_KEY` and
+`baseURL: AI_INTEGRATIONS_OPENAI_BASE_URL` (both auto-provisioned by setupReplitAIIntegrations).
+
 ## Gotcha: inline secret prompt truncated a long key
 
 The `requestEnvVar` inline paste repeatedly stored a truncated key (arrived as 10, then 14

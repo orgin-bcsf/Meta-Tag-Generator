@@ -8,7 +8,8 @@ import { logger } from "../lib/logger";
 const router: IRouter = Router();
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
 router.post(
@@ -35,7 +36,8 @@ router.post(
 
       const transcription = await openai.audio.transcriptions.create({
         file,
-        model: "whisper-1",
+        model: "gpt-4o-mini-transcribe",
+        response_format: "json",
       });
 
       res.json({ text: transcription.text });
