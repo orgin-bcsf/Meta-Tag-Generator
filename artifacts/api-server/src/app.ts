@@ -56,6 +56,16 @@ app.post(
       }
 
       await WebhookHandlers.processWebhook(req.body as Buffer, sig);
+
+      // After stripe-replit-sync processes the event, handle our app-specific logic
+      try {
+        const rawEvent = JSON.parse(req.body.toString()) as { type: string; data: { object: any } };
+        await WebhookHandlers.handlePremiumUpdate(rawEvent.type, rawEvent.data.object);
+      } catch (premiumErr) {
+        logger.error({ premiumErr }, 'Failed to update premium status from webhook');
+        // Don't fail the webhook response — Stripe already received it
+      }
+
       res.status(200).json({ received: true });
     } catch (err: any) {
       logger.error({ err }, 'Stripe webhook error');
