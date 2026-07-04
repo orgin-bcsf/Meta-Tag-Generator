@@ -392,9 +392,9 @@ export default function Dashboard() {
 
           <form onSubmit={handleGenerate} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
             <div className="space-y-3 relative z-10">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="description" className="text-base font-semibold">Video Description</Label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                 <Select value={language} onValueChange={setLanguage} disabled={isRecording || isTranscribing}>
                   <SelectTrigger
                     className="h-8 w-[132px] text-xs"
