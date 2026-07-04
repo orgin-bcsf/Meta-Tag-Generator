@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: captions
     description: Caption and hashtag generation
+  - name: thumbnails
+    description: AI thumbnail image generation
 paths:
   /healthz:
     get:
@@ -48,6 +50,44 @@ paths:
                 $ref: "#/components/schemas/CaptionResult"
         "400":
           description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /thumbnails/generate:
+    post:
+      operationId: generateThumbnail
+      tags: [thumbnails]
+      summary: Generate a video thumbnail image
+      description: Uses AI image generation to create a scroll-stopping thumbnail from a description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThumbnailRequest"
+      responses:
+        "200":
+          description: Generated thumbnail image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThumbnailResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Premium subscription required
           content:
             application/json:
               schema:
@@ -152,6 +192,38 @@ components:
           items:
             type: string
         createdAt:
+          type: string
+
+    ThumbnailRequest:
+      type: object
+      required:
+        - description
+        - style
+        - format
+      properties:
+        description:
+          type: string
+          minLength: 5
+          description: What the thumbnail should depict
+        style:
+          type: string
+          enum: [bold, minimal, cinematic, playful, luxury]
+          description: Visual style of the thumbnail
+        format:
+          type: string
+          enum: [landscape, portrait]
+          description: landscape (16:9 for YouTube) or portrait (9:16 for Shorts/Reels)
+
+    ThumbnailResult:
+      type: object
+      required:
+        - imageDataUrl
+        - format
+      properties:
+        imageDataUrl:
+          type: string
+          description: Base64 PNG data URL of the generated thumbnail
+        format:
           type: string
 
     ErrorResponse:

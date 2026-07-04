@@ -24,7 +24,9 @@ import type {
   CaptionRequest,
   CaptionResult,
   ErrorResponse,
-  HealthStatus
+  HealthStatus,
+  ThumbnailRequest,
+  ThumbnailResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -201,6 +203,77 @@ export const useGenerateCaptions = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getGenerateCaptionsMutationOptions(options));
+    }
+
+export const getGenerateThumbnailUrl = () => {
+
+
+
+
+  return `/api/thumbnails/generate`
+}
+
+/**
+ * Uses AI image generation to create a scroll-stopping thumbnail from a description
+ * @summary Generate a video thumbnail image
+ */
+export const generateThumbnail = async (thumbnailRequest: ThumbnailRequest, options?: RequestInit): Promise<ThumbnailResult> => {
+
+  return customFetch<ThumbnailResult>(getGenerateThumbnailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(thumbnailRequest)
+  }
+);}
+
+
+
+
+export const getGenerateThumbnailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateThumbnail>>, TError,{data: BodyType<ThumbnailRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateThumbnail>>, TError,{data: BodyType<ThumbnailRequest>}, TContext> => {
+
+const mutationKey = ['generateThumbnail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateThumbnail>>, {data: BodyType<ThumbnailRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateThumbnail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateThumbnailMutationResult = NonNullable<Awaited<ReturnType<typeof generateThumbnail>>>
+    export type GenerateThumbnailMutationBody = BodyType<ThumbnailRequest>
+    export type GenerateThumbnailMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate a video thumbnail image
+ */
+export const useGenerateThumbnail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateThumbnail>>, TError,{data: BodyType<ThumbnailRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateThumbnail>>,
+        TError,
+        {data: BodyType<ThumbnailRequest>},
+        TContext
+      > => {
+      return useMutation(getGenerateThumbnailMutationOptions(options));
     }
 
 export const getListCaptionHistoryUrl = () => {

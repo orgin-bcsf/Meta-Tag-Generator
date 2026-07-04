@@ -3,3 +3,4 @@
 - [Verifying secrets safely](verifying-secrets-safely.md) — validate an API-key secret via restarted workflow's /proc environ piped to wc/curl (never print it); inline requestEnvVar prompt can truncate long keys — use the Secrets GUI tab.
 - [Premium status caching & voice input](premium-status-and-voice.md) — per-user status endpoints (subscription-status) must be Cache-Control:no-store or premium goes stale; MediaRecorder cross-browser/iframe mic pitfalls.
 - [NOT NULL migration post-merge gotcha](notnull-migration-postmerge-gotcha.md) — adding NOT NULL col via merged task stalls non-interactive drizzle push → "column does not exist" in dev+prod; fix dev by SQL, prod by re-publish.
+- [express-rate-limit v8 IPv6 keyGenerator](express-rate-limit-ipv6.md) — custom keyGenerator touching req.ip throws ERR_ERL_KEY_GEN_IPV6 (non-fatal, but IPv6 bypass); wrap IP fallback in ipKeyGenerator().

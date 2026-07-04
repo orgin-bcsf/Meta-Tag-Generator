@@ -55,6 +55,49 @@ export interface CaptionHistoryItem {
   createdAt: string;
 }
 
+/**
+ * Visual style of the thumbnail
+ */
+export type ThumbnailRequestStyle = typeof ThumbnailRequestStyle[keyof typeof ThumbnailRequestStyle];
+
+
+export const ThumbnailRequestStyle = {
+  bold: 'bold',
+  minimal: 'minimal',
+  cinematic: 'cinematic',
+  playful: 'playful',
+  luxury: 'luxury',
+} as const;
+
+/**
+ * landscape (16:9 for YouTube) or portrait (9:16 for Shorts/Reels)
+ */
+export type ThumbnailRequestFormat = typeof ThumbnailRequestFormat[keyof typeof ThumbnailRequestFormat];
+
+
+export const ThumbnailRequestFormat = {
+  landscape: 'landscape',
+  portrait: 'portrait',
+} as const;
+
+export interface ThumbnailRequest {
+  /**
+     * What the thumbnail should depict
+     * @minLength 5
+     */
+  description: string;
+  /** Visual style of the thumbnail */
+  style: ThumbnailRequestStyle;
+  /** landscape (16:9 for YouTube) or portrait (9:16 for Shorts/Reels) */
+  format: ThumbnailRequestFormat;
+}
+
+export interface ThumbnailResult {
+  /** Base64 PNG data URL of the generated thumbnail */
+  imageDataUrl: string;
+  format: string;
+}
+
 export interface ErrorResponse {
   error: string;
 }

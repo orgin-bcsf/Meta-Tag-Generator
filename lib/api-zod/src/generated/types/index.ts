@@ -12,3 +12,7 @@ export * from './captionRequestMood';
 export * from './captionResult';
 export * from './errorResponse';
 export * from './healthStatus';
+export * from './thumbnailRequest';
+export * from './thumbnailRequestFormat';
+export * from './thumbnailRequestStyle';
+export * from './thumbnailResult';

@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square } from "lucide-react";
+import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type } from "lucide-react";
 import {
   useGenerateCaptions,
+  useGenerateThumbnail,
   useListCaptionHistory,
   getListCaptionHistoryQueryKey
 } from "@workspace/api-client-react";
@@ -22,6 +23,7 @@ import PricingPage from "./pricing";
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type Mood = "energetic" | "professional" | "viral" | "funny" | "inspirational" | "chill";
+type ThumbStyle = "bold" | "minimal" | "cinematic" | "playful" | "luxury";
 
 const LANGUAGES: { code: string; label: string }[] = [
   { code: "auto", label: "Auto-detect" },
@@ -102,6 +104,9 @@ export default function Dashboard() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [language, setLanguage] = useState("auto");
+  const [tab, setTab] = useState<"captions" | "thumbnail">("captions");
+  const [thumbStyle, setThumbStyle] = useState<ThumbStyle>("bold");
+  const [thumbFormat, setThumbFormat] = useState<"landscape" | "portrait">("landscape");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -287,6 +292,25 @@ export default function Dashboard() {
     }
   });
 
+  const generateThumbnail = useGenerateThumbnail({
+    mutation: {
+      onSuccess: () => {
+        toast({ title: "Thumbnail Ready!", description: "Your thumbnail has been generated." });
+      },
+      onError: (error: any) => {
+        if (error?.response?.data?.error === "premium_required" || error?.status === 403) {
+          setShowPricing(true);
+          return;
+        }
+        toast({
+          variant: "destructive",
+          title: "Generation Failed",
+          description: "Something went wrong. Please try again.",
+        });
+      },
+    },
+  });
+
   const { data: history, isLoading: isHistoryLoading } = useListCaptionHistory();
 
   const handleGenerate = (e: React.FormEvent) => {
@@ -300,6 +324,29 @@ export default function Dashboard() {
 
     generateCaptions.mutate({ data: { description, mood } });
   };
+
+  const handleGenerateThumbnail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!description.trim()) return;
+
+    if (isPremium === false) {
+      setShowPricing(true);
+      return;
+    }
+
+    generateThumbnail.mutate({ data: { description, style: thumbStyle, format: thumbFormat } });
+  };
+
+  function downloadThumbnail() {
+    const url = generateThumbnail.data?.imageDataUrl;
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `thumbnail-${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 
   async function handleManageSubscription() {
     setManagingSubscription(true);
@@ -324,6 +371,8 @@ export default function Dashboard() {
 
   const isPending = generateCaptions.isPending;
   const currentResult = generateCaptions.data;
+  const isThumbPending = generateThumbnail.isPending;
+  const thumbResult = generateThumbnail.data;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-20">
@@ -385,11 +434,42 @@ export default function Dashboard() {
 
       <main className="max-w-6xl mx-auto px-6 sm:px-12 mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <section className="lg:col-span-4 space-y-8">
-          <div>
-            <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Craft captions<br /><span className="gold-text italic">worth watching.</span></h2>
-            <p className="text-lg text-muted-foreground">Drop your video idea and let AI craft the perfect hook.</p>
+          <div className="inline-flex rounded-full border bg-card p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setTab("captions")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition-colors ${tab === "captions" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              data-testid="tab-captions"
+            >
+              <Type className="w-4 h-4" />
+              Captions
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("thumbnail")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition-colors ${tab === "thumbnail" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              data-testid="tab-thumbnail"
+            >
+              <ImageIcon className="w-4 h-4" />
+              Thumbnail
+            </button>
           </div>
 
+          <div>
+            {tab === "captions" ? (
+              <>
+                <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Craft captions<br /><span className="gold-text italic">worth watching.</span></h2>
+                <p className="text-lg text-muted-foreground">Drop your video idea and let AI craft the perfect hook.</p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Design thumbnails<br /><span className="gold-text italic">worth clicking.</span></h2>
+                <p className="text-lg text-muted-foreground">Describe your video and let AI paint a scroll-stopping thumbnail.</p>
+              </>
+            )}
+          </div>
+
+          {tab === "captions" && (
           <form onSubmit={handleGenerate} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
             <div className="space-y-3 relative z-10">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -495,10 +575,91 @@ export default function Dashboard() {
             {/* Decorative background element */}
             <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
           </form>
+          )}
+
+          {tab === "thumbnail" && (
+          <form onSubmit={handleGenerateThumbnail} className="space-y-6 bg-card p-6 rounded-3xl border shadow-lg relative overflow-hidden">
+            <div className="space-y-3 relative z-10">
+              <Label htmlFor="thumb-description" className="text-base font-semibold">Thumbnail Description</Label>
+              <Textarea
+                id="thumb-description"
+                placeholder="Describe what should appear in your thumbnail — subject, scene, colors, mood."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="min-h-[120px] resize-none text-base border-2 focus-visible:ring-primary"
+                data-testid="input-thumb-description"
+              />
+            </div>
+
+            <div className="space-y-3 relative z-10">
+              <Label className="text-base font-semibold">Style</Label>
+              <Select value={thumbStyle} onValueChange={(v) => setThumbStyle(v as ThumbStyle)}>
+                <SelectTrigger className="border-2 shadow-inner" data-testid="select-thumb-style">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["bold", "minimal", "cinematic", "playful", "luxury"] as ThumbStyle[]).map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize font-medium">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-3 relative z-10">
+              <Label className="text-base font-semibold">Format</Label>
+              <div className="grid grid-cols-2 gap-3">
+                {([
+                  { v: "landscape", label: "Landscape", sub: "16:9 · YouTube" },
+                  { v: "portrait", label: "Portrait", sub: "9:16 · Reels/Shorts" },
+                ] as const).map((f) => (
+                  <button
+                    key={f.v}
+                    type="button"
+                    onClick={() => setThumbFormat(f.v)}
+                    data-testid={`format-${f.v}`}
+                    className={`rounded-2xl border-2 p-4 text-left transition-all ${thumbFormat === f.v ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40"}`}
+                  >
+                    <div className="font-bold">{f.label}</div>
+                    <div className="text-xs text-muted-foreground">{f.sub}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full h-14 text-lg font-bold shadow-md hover:-translate-y-1 transition-transform"
+              disabled={isThumbPending || !description.trim()}
+              data-testid="button-generate-thumbnail"
+            >
+              {isThumbPending ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Generating...
+                </>
+              ) : isPremium === false ? (
+                <>
+                  <Crown className="mr-2 h-5 w-5" />
+                  Upgrade to Generate
+                </>
+              ) : (
+                <>
+                  Generate Thumbnail
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </>
+              )}
+            </Button>
+
+            <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+          </form>
+          )}
         </section>
 
         <section className="lg:col-span-8">
           <div className="bg-muted/30 rounded-3xl p-6 sm:p-10 min-h-[500px] border shadow-inner">
+            {tab === "captions" && (<>
             {isPending && (
               <div className="space-y-6">
                 <div className="flex items-center gap-3 mb-8">
@@ -584,6 +745,56 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
+            </>)}
+
+            {tab === "thumbnail" && (<>
+              {isThumbPending && (
+                <div className="h-full flex flex-col items-center justify-center text-center space-y-6 py-20">
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl scale-150 animate-pulse" />
+                    <div className="relative bg-primary/10 rounded-3xl p-6 border-2 border-primary/20">
+                      <Loader2 className="w-12 h-12 text-primary animate-spin" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-2xl font-display font-bold">Painting your thumbnail…</h3>
+                    <p className="text-muted-foreground">This can take up to 20 seconds.</p>
+                  </div>
+                </div>
+              )}
+
+              {!isThumbPending && !thumbResult && isPremium === false && (
+                <UpgradePrompt onUpgrade={() => setShowPricing(true)} />
+              )}
+
+              {!isThumbPending && !thumbResult && isPremium !== false && (
+                <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 py-20">
+                  <ImageIcon className="w-16 h-16 text-muted-foreground" />
+                  <h3 className="text-2xl font-display font-bold">Your thumbnail awaits</h3>
+                  <p className="max-w-xs text-muted-foreground">Describe your video, pick a style, and generate a scroll-stopping thumbnail.</p>
+                </div>
+              )}
+
+              {!isThumbPending && thumbResult && (
+                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-2xl font-display font-bold tracking-tight">Your Thumbnail</h3>
+                    <Badge variant="secondary" className="px-3 py-1 text-sm font-semibold capitalize bg-primary/10 text-primary border-primary/20">
+                      {thumbResult.format}
+                    </Badge>
+                  </div>
+                  <div className={`mx-auto overflow-hidden rounded-2xl border-2 shadow-lg ${thumbResult.format === "portrait" ? "max-w-xs" : "max-w-2xl"}`}>
+                    <img src={thumbResult.imageDataUrl} alt="Generated thumbnail" className="block w-full h-auto" data-testid="img-thumbnail" />
+                  </div>
+                  <div className="flex justify-center">
+                    <Button onClick={downloadThumbnail} className="h-12 px-6 font-bold shadow-md" data-testid="button-download-thumbnail">
+                      <Download className="mr-2 h-5 w-5" />
+                      Download Thumbnail
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>)}
           </div>
         </section>
       </main>

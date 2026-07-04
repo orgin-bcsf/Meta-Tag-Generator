@@ -41,6 +41,26 @@ export const GenerateCaptionsResponse = zod.object({
 
 
 /**
+ * Uses AI image generation to create a scroll-stopping thumbnail from a description
+ * @summary Generate a video thumbnail image
+ */
+export const generateThumbnailBodyDescriptionMin = 5;
+
+
+
+export const GenerateThumbnailBody = zod.object({
+  "description": zod.string().min(generateThumbnailBodyDescriptionMin).describe('What the thumbnail should depict'),
+  "style": zod.enum(['bold', 'minimal', 'cinematic', 'playful', 'luxury']).describe('Visual style of the thumbnail'),
+  "format": zod.enum(['landscape', 'portrait']).describe('landscape (16:9 for YouTube) or portrait (9:16 for Shorts\/Reels)')
+})
+
+export const GenerateThumbnailResponse = zod.object({
+  "imageDataUrl": zod.string().describe('Base64 PNG data URL of the generated thumbnail'),
+  "format": zod.string()
+})
+
+
+/**
  * Returns recent caption generation results
  * @summary Get recent generation history
  */
