@@ -1,29 +1,11 @@
 import { Router, type IRouter } from 'express';
-import { createClerkClient } from '@clerk/express';
 import { storage } from '../storage';
 import { stripeService } from '../stripeService';
 import { requireAuth } from '../middlewares/requireAuth';
 import { logger } from '../lib/logger';
+import { getOrCreateUser, freeGenerationsRemaining, FREE_GENERATION_LIMIT } from '../lib/users';
 
 const router: IRouter = Router();
-
-async function getOrCreateUser(clerkId: string) {
-  let user = await storage.getUser(clerkId);
-  if (!user) {
-    const clerk = createClerkClient({
-      secretKey: process.env.CLERK_SECRET_KEY,
-    });
-    const clerkUser = await clerk.users.getUser(clerkId);
-    const email =
-      clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
-        ?.emailAddress ??
-      clerkUser.emailAddresses[0]?.emailAddress ??
-      '';
-    user = await storage.upsertUser(clerkId, email);
-    logger.info({ clerkId }, 'Auto-created user record on first checkout/status check');
-  }
-  return user;
-}
 
 router.get('/stripe/products', async (_req, res): Promise<void> => {
   try {
@@ -121,7 +103,12 @@ router.get('/stripe/subscription-status', requireAuth, async (req: any, res): Pr
     // Premium status is per-user and can change at any time (checkout,
     // cancellation, webhook). Never let the browser cache it.
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ isPremium: user?.isPremium ?? false });
+    res.json({
+      isPremium: user.isPremium,
+      freeGenerationsUsed: user.freeGenerationsUsed,
+      freeGenerationsLimit: FREE_GENERATION_LIMIT,
+      freeGenerationsRemaining: user.isPremium ? null : freeGenerationsRemaining(user),
+    });
   } catch (err) {
     logger.error({ err }, 'Failed to fetch subscription status');
     res.status(500).json({ error: 'Failed to fetch status' });

@@ -1,4 +1,4 @@
-import { sql, eq } from 'drizzle-orm';
+import { sql, eq, and, lt } from 'drizzle-orm';
 import { db, usersTable } from '@workspace/db';
 
 export class Storage {
@@ -71,6 +71,25 @@ export class Storage {
       .where(eq(usersTable.clerkId, clerkId))
       .returning();
     return user;
+  }
+
+  // Atomically consume one free generation for a non-premium user. The
+  // conditional WHERE makes check-and-increment a single DB operation so
+  // concurrent requests can never exceed the limit (no TOCTOU race). Returns
+  // the updated row when a credit was consumed, or null when none remained.
+  async consumeFreeGeneration(clerkId: string, limit: number) {
+    const [user] = await db
+      .update(usersTable)
+      .set({ freeGenerationsUsed: sql`${usersTable.freeGenerationsUsed} + 1` })
+      .where(
+        and(
+          eq(usersTable.clerkId, clerkId),
+          eq(usersTable.isPremium, false),
+          lt(usersTable.freeGenerationsUsed, limit),
+        ),
+      )
+      .returning();
+    return user ?? null;
   }
 
   async setUserPremium(clerkId: string, isPremium: boolean) {

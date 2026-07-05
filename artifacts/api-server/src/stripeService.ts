@@ -23,6 +23,40 @@ export class StripeService {
     });
   }
 
+  // Ensures the premium subscription product has a yearly price. Targets only
+  // the product that backs the existing monthly recurring price (the premium
+  // SKU) rather than mutating every active product. Uses a deterministic
+  // idempotency key so concurrent startups across autoscale instances can
+  // never create duplicate yearly prices.
+  async ensureAnnualPrice(annualAmount: number) {
+    const stripe = await getUncachableStripeClient();
+
+    const recurringPrices = await stripe.prices.list({ active: true, type: 'recurring', limit: 100 });
+    const monthly = recurringPrices.data.find((p) => p.recurring?.interval === 'month');
+    if (!monthly || !monthly.product) {
+      return;
+    }
+
+    const productId = typeof monthly.product === 'string' ? monthly.product : monthly.product.id;
+
+    const productPrices = await stripe.prices.list({ product: productId, active: true, limit: 100 });
+    const hasYearly = productPrices.data.some((p) => p.recurring?.interval === 'year');
+    if (hasYearly) {
+      return;
+    }
+
+    await stripe.prices.create(
+      {
+        product: productId,
+        unit_amount: annualAmount,
+        currency: monthly.currency,
+        recurring: { interval: 'year' },
+      },
+      { idempotencyKey: `capgen-annual-price-${productId}-${annualAmount}` },
+    );
+    logger.info({ product: productId, annualAmount }, 'Created annual price');
+  }
+
   async createCustomerPortalSession(customerId: string, returnUrl: string) {
     const stripe = await getUncachableStripeClient();
     return await stripe.billingPortal.sessions.create({

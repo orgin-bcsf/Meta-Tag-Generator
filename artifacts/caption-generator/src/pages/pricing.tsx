@@ -11,32 +11,48 @@ interface PricingPageProps {
   onBack?: () => void;
 }
 
+interface StripePrice {
+  id: string;
+  unitAmount: number | null;
+  currency: string;
+  recurring: { interval?: string } | null;
+}
+
+type BillingCycle = "month" | "year";
+
 export default function PricingPage({ onBack }: PricingPageProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [priceId, setPriceId] = useState<string | null>(null);
+  const [monthly, setMonthly] = useState<StripePrice | null>(null);
+  const [annual, setAnnual] = useState<StripePrice | null>(null);
+  const [cycle, setCycle] = useState<BillingCycle>("year");
   const [fetchingProducts, setFetchingProducts] = useState(true);
 
   useEffect(() => {
-    async function fetchPriceId() {
+    async function fetchPrices() {
       try {
         const res = await fetch(`${BASE_URL}/api/stripe/products`, { credentials: "include" });
         if (!res.ok) throw new Error("Failed to fetch products");
         const data = await res.json();
         const product = data.data?.[0];
-        const price = product?.prices?.[0];
-        if (price?.id) setPriceId(price.id);
+        const prices: StripePrice[] = product?.prices ?? [];
+        setMonthly(prices.find((p) => p.recurring?.interval === "month") ?? null);
+        setAnnual(prices.find((p) => p.recurring?.interval === "year") ?? null);
       } catch {
         toast({ variant: "destructive", title: "Could not load pricing. Please try again." });
       } finally {
         setFetchingProducts(false);
       }
     }
-    fetchPriceId();
+    fetchPrices();
   }, []);
 
+  // Fall back to whichever cycle actually has a price available.
+  const selected = cycle === "year" ? annual ?? monthly : monthly ?? annual;
+  const activeCycle: BillingCycle = selected === annual && annual ? "year" : "month";
+
   async function handleCheckout() {
-    if (!priceId) {
+    if (!selected?.id) {
       toast({ variant: "destructive", title: "Pricing not loaded yet. Please wait." });
       return;
     }
@@ -46,7 +62,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId }),
+        body: JSON.stringify({ priceId: selected.id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Checkout failed");
@@ -62,9 +78,35 @@ export default function PricingPage({ onBack }: PricingPageProps) {
     "3 caption variants per request",
     "5 trending hashtags per request",
     "All 6 mood/vibe presets",
+    "AI thumbnail generation",
+    "Voice-to-caption input",
     "Full generation history",
     "Priority AI processing",
   ];
+
+  const monthlyDollars = monthly?.unitAmount != null ? monthly.unitAmount / 100 : null;
+  const annualDollars = annual?.unitAmount != null ? annual.unitAmount / 100 : null;
+  const annualPerMonth = annualDollars != null ? annualDollars / 12 : null;
+  const savingsPct =
+    monthlyDollars != null && annualDollars != null && monthlyDollars > 0
+      ? Math.round((1 - annualDollars / (monthlyDollars * 12)) * 100)
+      : null;
+
+  const isAnnual = activeCycle === "year";
+  const priceLabel = isAnnual
+    ? annualPerMonth != null
+      ? `$${annualPerMonth.toFixed(annualPerMonth % 1 === 0 ? 0 : 2)}`
+      : "—"
+    : monthlyDollars != null
+      ? `$${monthlyDollars % 1 === 0 ? monthlyDollars : monthlyDollars.toFixed(2)}`
+      : "—";
+  const ctaLabel = isAnnual
+    ? annualDollars != null
+      ? `Start Premium — $${annualDollars % 1 === 0 ? annualDollars : annualDollars.toFixed(2)}/year`
+      : "Start Premium"
+    : monthlyDollars != null
+      ? `Start Premium — $${monthlyDollars % 1 === 0 ? monthlyDollars : monthlyDollars.toFixed(2)}/month`
+      : "Start Premium";
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-20">
@@ -88,7 +130,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
       </header>
 
       <main className="max-w-2xl mx-auto px-6 sm:px-12 mt-16">
-        <div className="text-center mb-12 space-y-4">
+        <div className="text-center mb-10 space-y-4">
           <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 text-sm font-bold">
             <Crown className="w-3.5 h-3.5 mr-1.5" />
             Premium Plan
@@ -98,9 +140,40 @@ export default function PricingPage({ onBack }: PricingPageProps) {
             <span className="gold-text italic">Every time.</span>
           </h2>
           <p className="text-xl text-muted-foreground max-w-sm mx-auto">
-            Unlock unlimited AI-powered captions and hashtags for just $9/month.
+            Unlock unlimited AI-powered captions, hashtags, and thumbnails.
           </p>
         </div>
+
+        {/* Billing cycle toggle */}
+        {monthly && annual && (
+          <div className="flex items-center justify-center mb-8">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-muted border">
+              <button
+                type="button"
+                onClick={() => setCycle("month")}
+                className={`px-5 py-2 rounded-full text-sm font-bold transition-colors ${
+                  !isAnnual ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setCycle("year")}
+                className={`px-5 py-2 rounded-full text-sm font-bold transition-colors flex items-center gap-2 ${
+                  isAnnual ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                }`}
+              >
+                Annual
+                {savingsPct != null && savingsPct > 0 && (
+                  <span className="bg-primary/15 text-primary text-xs font-bold px-2 py-0.5 rounded-full">
+                    Save {savingsPct}%
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
         <Card className="border-2 border-primary shadow-2xl shadow-primary/10 relative overflow-hidden">
           <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary/40 via-primary to-primary/40" />
@@ -109,10 +182,16 @@ export default function PricingPage({ onBack }: PricingPageProps) {
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-end gap-1.5">
-                  <span className="text-6xl font-extrabold tracking-tighter">$9</span>
+                  <span className="text-6xl font-extrabold tracking-tighter">{priceLabel}</span>
                   <span className="text-xl text-muted-foreground font-semibold mb-3">/month</span>
                 </div>
-                <p className="text-muted-foreground font-medium">Cancel anytime, no hidden fees</p>
+                {isAnnual && annualDollars != null ? (
+                  <p className="text-muted-foreground font-medium">
+                    Billed ${annualDollars % 1 === 0 ? annualDollars : annualDollars.toFixed(2)}/year · cancel anytime
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground font-medium">Cancel anytime, no hidden fees</p>
+                )}
               </div>
               <div className="bg-primary/10 rounded-2xl p-4">
                 <Zap className="w-8 h-8 text-primary" />
@@ -150,7 +229,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
                 </>
               ) : (
                 <>
-                  Start Premium — $9/month
+                  {ctaLabel}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </>
               )}

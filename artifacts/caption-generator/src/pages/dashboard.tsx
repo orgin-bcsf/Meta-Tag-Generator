@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type } from "lucide-react";
 import {
-  useGenerateCaptions,
   useGenerateThumbnail,
   useListCaptionHistory,
   getListCaptionHistoryQueryKey
@@ -24,6 +23,15 @@ const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type Mood = "energetic" | "professional" | "viral" | "funny" | "inspirational" | "chill";
 type ThumbStyle = "bold" | "minimal" | "cinematic" | "playful" | "luxury";
+
+interface CaptionResult {
+  id: string;
+  description: string;
+  mood: string;
+  captions: string[];
+  hashtags: string[];
+  createdAt: string | null;
+}
 
 const LANGUAGES: { code: string; label: string }[] = [
   { code: "auto", label: "Auto-detect" },
@@ -100,6 +108,11 @@ export default function Dashboard() {
   const [mood, setMood] = useState<Mood>("energetic");
   const [showPricing, setShowPricing] = useState(false);
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
+  const [freeRemaining, setFreeRemaining] = useState<number | null>(null);
+  const [freeLimit, setFreeLimit] = useState<number>(3);
+  const [captionResult, setCaptionResult] = useState<CaptionResult | null>(null);
+  const [streamText, setStreamText] = useState("");
+  const [isPending, setIsPending] = useState(false);
   const [managingSubscription, setManagingSubscription] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -240,22 +253,25 @@ export default function Dashboard() {
     }
   }
 
+  async function refreshStatus() {
+    try {
+      const res = await fetch(`${BASE_URL}/api/stripe/subscription-status`, {
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsPremium(data.isPremium === true);
+        setFreeRemaining(data.isPremium ? null : data.freeGenerationsRemaining ?? 0);
+        if (typeof data.freeGenerationsLimit === "number") setFreeLimit(data.freeGenerationsLimit);
+      }
+    } catch {
+      setIsPremium(false);
+    }
+  }
+
   // Check premium status on mount and after checkout redirects
   useEffect(() => {
-    async function checkPremium() {
-      try {
-        const res = await fetch(`${BASE_URL}/api/stripe/subscription-status`, {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setIsPremium(data.isPremium === true);
-        }
-      } catch {
-        setIsPremium(false);
-      }
-    }
-    checkPremium();
+    refreshStatus();
 
     // Handle checkout success redirect
     const params = new URLSearchParams(window.location.search);
@@ -263,34 +279,11 @@ export default function Dashboard() {
       toast({ title: "Welcome to Premium! 🎉", description: "Your subscription is now active." });
       window.history.replaceState({}, "", window.location.pathname);
       // Re-check premium status after a short delay (webhook might not have fired yet)
-      setTimeout(checkPremium, 2000);
+      setTimeout(refreshStatus, 2000);
     } else if (params.get("checkout") === "cancelled") {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
-
-  const generateCaptions = useGenerateCaptions({
-    mutation: {
-      onSuccess: () => {
-        toast({
-          title: "Captions Generated!",
-          description: "Your captions and hashtags are ready.",
-        });
-        queryClient.invalidateQueries({ queryKey: getListCaptionHistoryQueryKey() });
-      },
-      onError: (error: any) => {
-        if (error?.response?.data?.error === "premium_required" || error?.status === 403) {
-          setShowPricing(true);
-          return;
-        }
-        toast({
-          variant: "destructive",
-          title: "Generation Failed",
-          description: "Something went wrong. Please try again.",
-        });
-      }
-    }
-  });
 
   const generateThumbnail = useGenerateThumbnail({
     mutation: {
@@ -313,16 +306,86 @@ export default function Dashboard() {
 
   const { data: history, isLoading: isHistoryLoading } = useListCaptionHistory();
 
-  const handleGenerate = (e: React.FormEvent) => {
+  const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim()) return;
+    if (!description.trim() || isPending) return;
 
-    if (isPremium === false) {
+    if (!canGenerate) {
       setShowPricing(true);
       return;
     }
 
-    generateCaptions.mutate({ data: { description, mood } });
+    setIsPending(true);
+    setCaptionResult(null);
+    setStreamText("");
+
+    try {
+      const res = await fetch(`${BASE_URL}/api/captions/generate/stream`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description, mood }),
+      });
+
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        if (data.error === "premium_required" || data.error === "free_limit_reached" || res.status === 403) {
+          await refreshStatus();
+          setShowPricing(true);
+          return;
+        }
+        throw new Error(data.error || "Generation failed");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+
+      while (!finished) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (!line) continue;
+
+          let msg: any;
+          try {
+            msg = JSON.parse(line);
+          } catch {
+            continue;
+          }
+
+          if (msg.type === "delta") {
+            setStreamText((prev) => prev + msg.text);
+          } else if (msg.type === "done") {
+            setCaptionResult(msg.result as CaptionResult);
+            finished = true;
+            toast({ title: "Captions Generated!", description: "Your captions and hashtags are ready." });
+            queryClient.invalidateQueries({ queryKey: getListCaptionHistoryQueryKey() });
+            refreshStatus();
+          } else if (msg.type === "error") {
+            throw new Error(msg.error || "Generation failed");
+          }
+        }
+      }
+
+      if (!finished) {
+        throw new Error("The connection ended before your captions were ready");
+      }
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Generation Failed",
+        description: "Something went wrong. Please try again.",
+      });
+    } finally {
+      setIsPending(false);
+    }
   };
 
   const handleGenerateThumbnail = (e: React.FormEvent) => {
@@ -369,10 +432,9 @@ export default function Dashboard() {
     return <PricingPage onBack={() => setShowPricing(false)} />;
   }
 
-  const isPending = generateCaptions.isPending;
-  const currentResult = generateCaptions.data;
   const isThumbPending = generateThumbnail.isPending;
   const thumbResult = generateThumbnail.data;
+  const canGenerate = isPremium === true || (freeRemaining ?? 0) > 0;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-20">
@@ -559,7 +621,7 @@ export default function Dashboard() {
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                   Generating...
                 </>
-              ) : isPremium === false ? (
+              ) : !canGenerate ? (
                 <>
                   <Crown className="mr-2 h-5 w-5" />
                   Upgrade to Generate
@@ -571,6 +633,19 @@ export default function Dashboard() {
                 </>
               )}
             </Button>
+
+            {!isPremium && isPremium !== null && (
+              <p className="text-center text-sm font-medium text-muted-foreground relative z-10">
+                {(freeRemaining ?? 0) > 0 ? (
+                  <>
+                    <span className="text-primary font-bold">{freeRemaining}</span> of {freeLimit} free
+                    generation{freeRemaining === 1 ? "" : "s"} left
+                  </>
+                ) : (
+                  <>You've used all {freeLimit} free generations — upgrade for unlimited</>
+                )}
+              </p>
+            )}
 
             {/* Decorative background element */}
             <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
@@ -660,7 +735,7 @@ export default function Dashboard() {
         <section className="lg:col-span-8">
           <div className="bg-muted/30 rounded-3xl p-6 sm:p-10 min-h-[500px] border shadow-inner">
             {tab === "captions" && (<>
-            {isPending && (
+            {isPending && !streamText && (
               <div className="space-y-6">
                 <div className="flex items-center gap-3 mb-8">
                   <Skeleton className="h-8 w-8 rounded-full" />
@@ -679,11 +754,24 @@ export default function Dashboard() {
               </div>
             )}
 
-            {!isPending && !currentResult && isPremium === false && (
+            {isPending && streamText && (
+              <div className="space-y-4 animate-in fade-in duration-300">
+                <div className="flex items-center gap-3">
+                  <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  <h3 className="text-xl font-display font-bold tracking-tight">Writing your captions…</h3>
+                </div>
+                <pre className="whitespace-pre-wrap break-words font-sans text-base leading-relaxed text-muted-foreground bg-card border-2 rounded-2xl p-5">
+                  {streamText}
+                  <span className="inline-block w-2 h-5 -mb-0.5 bg-primary/70 animate-pulse ml-0.5 align-middle" />
+                </pre>
+              </div>
+            )}
+
+            {!isPending && !captionResult && !canGenerate && (
               <UpgradePrompt onUpgrade={() => setShowPricing(true)} />
             )}
 
-            {!isPending && !currentResult && isPremium !== false && (
+            {!isPending && !captionResult && canGenerate && (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 py-20">
                 <Sparkles className="w-16 h-16 text-muted-foreground" />
                 <h3 className="text-2xl font-display font-bold">Awaiting your idea</h3>
@@ -691,18 +779,18 @@ export default function Dashboard() {
               </div>
             )}
 
-            {!isPending && currentResult && (
+            {!isPending && captionResult && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="flex items-center justify-between">
                   <h3 className="text-2xl font-display font-bold tracking-tight">Your Results</h3>
                   <Badge variant="secondary" className="px-3 py-1 text-sm font-semibold capitalize bg-primary/10 text-primary border-primary/20">
-                    {currentResult.mood} Vibe
+                    {captionResult.mood} Vibe
                   </Badge>
                 </div>
 
                 <div className="space-y-4">
                   <h4 className="font-semibold text-muted-foreground uppercase tracking-wider text-sm">Captions</h4>
-                  {currentResult.captions.map((caption, idx) => (
+                  {captionResult.captions.map((caption, idx) => (
                     <Card key={idx} className="overflow-hidden border-2 shadow-sm hover:shadow-md transition-shadow group animate-in fade-in slide-in-from-right-8" style={{ animationDelay: `${idx * 150}ms`, animationFillMode: 'both' }}>
                       <CardContent className="p-0 flex">
                         <div className="w-12 bg-primary/5 flex items-center justify-center border-r font-bold text-primary/50 group-hover:bg-primary/10 transition-colors">
@@ -722,7 +810,7 @@ export default function Dashboard() {
                 <div className="space-y-4 pt-4">
                   <h4 className="font-semibold text-muted-foreground uppercase tracking-wider text-sm">Trending Hashtags</h4>
                   <div className="flex flex-wrap gap-3">
-                    {currentResult.hashtags.map((tag, idx) => (
+                    {captionResult.hashtags.map((tag, idx) => (
                       <div
                         key={idx}
                         className="group flex items-center bg-card border-2 rounded-full pl-4 pr-1 py-1 shadow-sm hover:border-primary transition-colors animate-in fade-in zoom-in"
@@ -736,7 +824,7 @@ export default function Dashboard() {
                   </div>
                   <div className="pt-2">
                     <Button variant="outline" className="text-sm font-bold shadow-sm" onClick={() => {
-                      navigator.clipboard.writeText(currentResult.hashtags.join(' '));
+                      navigator.clipboard.writeText(captionResult.hashtags.join(' '));
                       toast({ title: "Copied all hashtags!" });
                     }}>
                       Copy All Hashtags

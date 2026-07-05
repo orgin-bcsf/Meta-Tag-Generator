@@ -2,6 +2,10 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
+import { stripeService } from "./stripeService";
+
+// Annual plan price in the smallest currency unit (e.g. cents). ~$79/yr.
+const ANNUAL_PRICE_AMOUNT = 7900;
 
 const rawPort = process.env["PORT"];
 
@@ -34,6 +38,14 @@ async function initStripe() {
     const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
     await stripeSync.findOrCreateManagedWebhook(`${webhookBaseUrl}/api/stripe/webhook`);
     logger.info('Webhook configured');
+
+    // Idempotently ensure an annual plan price exists (runs in both test and
+    // live environments; guarded so a failure never blocks startup).
+    try {
+      await stripeService.ensureAnnualPrice(ANNUAL_PRICE_AMOUNT);
+    } catch (err) {
+      logger.error({ err }, 'Failed to ensure annual price');
+    }
 
     stripeSync.syncBackfill()
       .then(() => logger.info('Stripe data synced'))
