@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+.retro-riso-theme {
+  --riso-bg: #F4F1EA; /* soft cream */
+  --riso-red: #FF4D30; /* punchy red/vermilion */
+  --riso-blue: #0033A0; /* deep cobalt */
+  --riso-dark: #1A1A1A;
+
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+  
+  background-color: var(--riso-bg);
+  color: var(--riso-dark);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+}
+
+.retro-riso-theme ::selection {
+  background: var(--riso-red);
+  color: var(--riso-bg);
+}
+
+.retro-riso-noise {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.15;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+.retro-riso-halftone {
+  background-image: radial-gradient(var(--riso-blue) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+  opacity: 0.1;
+}
+
+.riso-text-offset {
+  text-shadow: 3px 3px 0 rgba(255, 77, 48, 0.8), -2px -2px 0 rgba(0, 51, 160, 0.8);
+}
+
+.riso-box-shadow {
+  box-shadow: 6px 6px 0 var(--riso-blue);
+  border: 3px solid var(--riso-dark);
+}
+
+.riso-box-shadow-red {
+  box-shadow: 6px 6px 0 var(--riso-red);
+  border: 3px solid var(--riso-dark);
+}
+
+.riso-btn {
+  background: var(--riso-red);
+  color: var(--riso-bg);
+  border: 3px solid var(--riso-dark);
+  box-shadow: 4px 4px 0 var(--riso-blue);
+  transition: all 0.2s ease;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.riso-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--riso-blue);
+}
+
+.riso-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--riso-blue);
+}
+
+.riso-btn-alt {
+  background: var(--riso-bg);
+  color: var(--riso-blue);
+  border: 3px solid var(--riso-blue);
+  box-shadow: 4px 4px 0 var(--riso-red);
+}
+.riso-btn-alt:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--riso-red);
+}
