@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type } from "lucide-react";
+import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type, Coins, Building2, X, Zap } from "lucide-react";
 import {
   useGenerateThumbnail,
   useListCaptionHistory,
@@ -17,6 +17,8 @@ import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useAppConfig } from "@/hooks/use-app-config";
+import { LaunchCountdown } from "@/components/launch-countdown";
 import PricingPage from "./pricing";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -99,15 +101,117 @@ function UpgradePrompt({ onUpgrade }: { onUpgrade: () => void }) {
   );
 }
 
+interface PaywallModalProps {
+  onClose: () => void;
+  onSeePlans: () => void;
+  onBuyCredits: () => void;
+  buyingCredits: boolean;
+  freeLimit: number;
+  creditPack?: { credits: number; amount: number } | null;
+  launchOffer?: { active: boolean; endsAt: string; percentOff: number } | null;
+}
+
+// Shown the moment a free user runs out of generations — a focused, well-timed
+// paywall offering both the subscription and the one-time credit pack, rather
+// than dumping the user on the full pricing page.
+function PaywallModal({
+  onClose,
+  onSeePlans,
+  onBuyCredits,
+  buyingCredits,
+  freeLimit,
+  creditPack,
+  launchOffer,
+}: PaywallModalProps) {
+  const creditDollars = creditPack ? creditPack.amount / 100 : null;
+  const launchActive = launchOffer?.active ?? false;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="relative w-full max-w-md bg-card border-2 rounded-3xl shadow-2xl p-8 animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
+          aria-label="Close"
+          data-testid="button-close-paywall"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="text-center space-y-2 mb-6">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mb-2">
+            <Crown className="w-7 h-7 text-primary" />
+          </div>
+          <h3 className="text-2xl font-display font-extrabold tracking-tight">You're on a roll! 🔥</h3>
+          <p className="text-muted-foreground">
+            You've used all {freeLimit} free generations. Keep the momentum going.
+          </p>
+        </div>
+
+        {launchActive && launchOffer && (
+          <div className="mb-6 rounded-2xl border-2 border-primary/30 bg-primary/5 p-4 flex flex-col items-center gap-2 text-center">
+            <span className="font-bold text-primary text-sm">
+              🚀 {launchOffer.percentOff}% off your first payment — ends soon
+            </span>
+            <LaunchCountdown endsAt={launchOffer.endsAt} />
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <Button
+            size="lg"
+            className="w-full h-13 font-bold shadow-lg shadow-primary/25"
+            onClick={onSeePlans}
+            data-testid="button-paywall-subscribe"
+          >
+            <Zap className="mr-2 h-5 w-5" />
+            Go unlimited — see plans
+            <ArrowRight className="ml-2 h-5 w-5" />
+          </Button>
+
+          {creditPack && (
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full h-13 font-bold border-primary/30"
+              onClick={onBuyCredits}
+              disabled={buyingCredits}
+              data-testid="button-paywall-credits"
+            >
+              {buyingCredits ? (
+                <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Opening…</>
+              ) : (
+                <>
+                  <Coins className="mr-2 h-5 w-5" />
+                  Buy {creditPack.credits} credits — ${creditDollars != null ? (creditDollars % 1 === 0 ? creditDollars : creditDollars.toFixed(2)) : "—"}
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+
+        <p className="text-center text-xs text-muted-foreground mt-5">
+          Credits never expire · Cancel a subscription anytime
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { signOut } = useClerk();
   const { user } = useUser();
+  const config = useAppConfig();
   const [description, setDescription] = useState("");
   const [mood, setMood] = useState<Mood>("energetic");
   const [showPricing, setShowPricing] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [buyingCredits, setBuyingCredits] = useState(false);
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
+  const [credits, setCredits] = useState<number>(0);
   const [freeRemaining, setFreeRemaining] = useState<number | null>(null);
   const [freeLimit, setFreeLimit] = useState<number>(3);
   const [captionResult, setCaptionResult] = useState<CaptionResult | null>(null);
@@ -261,6 +365,8 @@ export default function Dashboard() {
       if (res.ok) {
         const data = await res.json();
         setIsPremium(data.isPremium === true);
+        setPlan(data.plan ?? null);
+        setCredits(typeof data.credits === "number" ? data.credits : 0);
         setFreeRemaining(data.isPremium ? null : data.freeGenerationsRemaining ?? 0);
         if (typeof data.freeGenerationsLimit === "number") setFreeLimit(data.freeGenerationsLimit);
       }
@@ -282,8 +388,30 @@ export default function Dashboard() {
       setTimeout(refreshStatus, 2000);
     } else if (params.get("checkout") === "cancelled") {
       window.history.replaceState({}, "", window.location.pathname);
+    } else if (params.get("credits") === "success") {
+      toast({ title: "Credits added! 🎉", description: "Your caption credits are ready to use." });
+      window.history.replaceState({}, "", window.location.pathname);
+      setTimeout(refreshStatus, 2000);
+    } else if (params.get("credits") === "cancelled") {
+      window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
+
+  async function handleBuyCredits() {
+    setBuyingCredits(true);
+    try {
+      const res = await fetch(`${BASE_URL}/api/stripe/credits/checkout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Checkout failed");
+      if (data.url) window.location.href = data.url;
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Checkout failed", description: err.message });
+      setBuyingCredits(false);
+    }
+  }
 
   const generateThumbnail = useGenerateThumbnail({
     mutation: {
@@ -311,7 +439,7 @@ export default function Dashboard() {
     if (!description.trim() || isPending) return;
 
     if (!canGenerate) {
-      setShowPricing(true);
+      setShowPaywall(true);
       return;
     }
 
@@ -331,7 +459,7 @@ export default function Dashboard() {
         const data = await res.json().catch(() => ({}));
         if (data.error === "premium_required" || data.error === "free_limit_reached" || res.status === 403) {
           await refreshStatus();
-          setShowPricing(true);
+          setShowPaywall(true);
           return;
         }
         throw new Error(data.error || "Generation failed");
@@ -434,7 +562,7 @@ export default function Dashboard() {
 
   const isThumbPending = generateThumbnail.isPending;
   const thumbResult = generateThumbnail.data;
-  const canGenerate = isPremium === true || (freeRemaining ?? 0) > 0;
+  const canGenerate = isPremium === true || (freeRemaining ?? 0) > 0 || credits > 0;
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground pb-20">
@@ -452,8 +580,21 @@ export default function Dashboard() {
           <div className="flex items-center gap-2">
             {isPremium && (
               <Badge className="bg-primary/10 text-primary border-primary/20 font-bold px-3 py-1">
-                <Crown className="w-3 h-3 mr-1.5" />
-                Premium
+                {plan === "agency" ? (
+                  <><Building2 className="w-3 h-3 mr-1.5" />Agency</>
+                ) : (
+                  <><Crown className="w-3 h-3 mr-1.5" />Premium</>
+                )}
+              </Badge>
+            )}
+            {!isPremium && isPremium !== null && credits > 0 && (
+              <Badge
+                variant="secondary"
+                className="font-bold px-3 py-1"
+                data-testid="badge-credits"
+              >
+                <Coins className="w-3 h-3 mr-1.5" />
+                {credits} credit{credits === 1 ? "" : "s"}
               </Badge>
             )}
             {!isPremium && isPremium !== null && (
@@ -640,6 +781,11 @@ export default function Dashboard() {
                   <>
                     <span className="text-primary font-bold">{freeRemaining}</span> of {freeLimit} free
                     generation{freeRemaining === 1 ? "" : "s"} left
+                    {credits > 0 && <> · {credits} credit{credits === 1 ? "" : "s"}</>}
+                  </>
+                ) : credits > 0 ? (
+                  <>
+                    <span className="text-primary font-bold">{credits}</span> credit{credits === 1 ? "" : "s"} left
                   </>
                 ) : (
                   <>You've used all {freeLimit} free generations — upgrade for unlimited</>
@@ -768,7 +914,7 @@ export default function Dashboard() {
             )}
 
             {!isPending && !captionResult && !canGenerate && (
-              <UpgradePrompt onUpgrade={() => setShowPricing(true)} />
+              <UpgradePrompt onUpgrade={() => setShowPaywall(true)} />
             )}
 
             {!isPending && !captionResult && canGenerate && (
@@ -935,6 +1081,21 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+
+      {showPaywall && (
+        <PaywallModal
+          onClose={() => setShowPaywall(false)}
+          onSeePlans={() => {
+            setShowPaywall(false);
+            setShowPricing(true);
+          }}
+          onBuyCredits={handleBuyCredits}
+          buyingCredits={buyingCredits}
+          freeLimit={freeLimit}
+          creditPack={config?.creditPack}
+          launchOffer={config?.launchOffer}
+        />
+      )}
     </div>
   );
 }

@@ -27,6 +27,19 @@ export const thumbnailGenerateRateLimit = rateLimit({
   skipFailedRequests: false,
 });
 
+// Public, unauthenticated "try it" endpoint. Keyed strictly by IP (there is no
+// user) and kept low to bound OpenAI spend from anonymous traffic. The primary
+// one-per-visitor gate is a cookie; this is the abuse backstop.
+export const anonCaptionRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : "anonymous"),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "rate_limit_exceeded" },
+  skipFailedRequests: false,
+});
+
 export const transcribeRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,

@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
+import LandingPage from "@/pages/landing";
 
 const queryClient = new QueryClient();
 
@@ -149,7 +150,7 @@ function HomeRedirect() {
         <Dashboard />
       </Show>
       <Show when="signed-out">
-        <Redirect to="/sign-in" />
+        <LandingPage />
       </Show>
     </>
   );

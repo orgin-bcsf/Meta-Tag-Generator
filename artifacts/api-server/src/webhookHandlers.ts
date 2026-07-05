@@ -47,13 +47,28 @@ export class WebhookHandlers {
       return;
     }
 
-    // Checkout session completed — also a reliable trigger for new subscriptions
+    // Checkout session completed — reliable trigger for new subscriptions and
+    // one-time credit purchases.
     if (eventType === 'checkout.session.completed') {
       const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
-      const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id;
-      if (customerId && subscriptionId && obj.mode === 'subscription') {
-        await stripeService.handleSubscriptionActivated(customerId, subscriptionId);
-        logger.info({ customerId, subscriptionId }, 'Premium activated via checkout.session.completed');
+
+      if (obj.mode === 'subscription') {
+        const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id;
+        if (customerId && subscriptionId) {
+          await stripeService.handleSubscriptionActivated(customerId, subscriptionId);
+          logger.info({ customerId, subscriptionId }, 'Premium activated via checkout.session.completed');
+        }
+        return;
+      }
+
+      if (obj.mode === 'payment' && obj.payment_status === 'paid') {
+        const clerkId = obj.metadata?.clerkId as string | undefined;
+        const credits = Number(obj.metadata?.credits);
+        const sessionId = obj.id as string | undefined;
+        if (clerkId && sessionId && Number.isFinite(credits) && credits > 0) {
+          await stripeService.handleCreditPurchase(sessionId, clerkId, credits);
+          logger.info({ customerId, sessionId, credits }, 'Credit purchase completed');
+        }
       }
     }
   }

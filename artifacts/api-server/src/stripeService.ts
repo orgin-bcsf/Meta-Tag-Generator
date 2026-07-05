@@ -11,7 +11,13 @@ export class StripeService {
     });
   }
 
-  async createCheckoutSession(customerId: string, priceId: string, successUrl: string, cancelUrl: string) {
+  async createCheckoutSession(
+    customerId: string,
+    priceId: string,
+    successUrl: string,
+    cancelUrl: string,
+    couponId?: string,
+  ) {
     const stripe = await getUncachableStripeClient();
     return await stripe.checkout.sessions.create({
       customer: customerId,
@@ -20,7 +26,127 @@ export class StripeService {
       mode: 'subscription',
       success_url: successUrl,
       cancel_url: cancelUrl,
+      ...(couponId ? { discounts: [{ coupon: couponId }] } : {}),
     });
+  }
+
+  // One-time purchase of a caption credit pack. The clerkId and credit amount
+  // travel in the session metadata so the webhook can grant credits to the
+  // right user idempotently after payment completes.
+  async createCreditCheckoutSession(
+    customerId: string,
+    clerkId: string,
+    credits: number,
+    amount: number,
+    successUrl: string,
+    cancelUrl: string,
+  ) {
+    const stripe = await getUncachableStripeClient();
+    return await stripe.checkout.sessions.create({
+      customer: customerId,
+      payment_method_types: ['card'],
+      mode: 'payment',
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'usd',
+            unit_amount: amount,
+            product_data: {
+              name: `${credits} Caption Credits`,
+              description: `${credits} AI caption generations for CapGen.`,
+            },
+          },
+        },
+      ],
+      metadata: { clerkId, credits: String(credits) },
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    });
+  }
+
+  // Idempotently ensure the launch discount coupon exists. Uses a fixed coupon
+  // id so repeated startups are safe — Stripe returns a conflict for a
+  // duplicate id, which we treat as "already created".
+  async ensureLaunchCoupon(id: string, percentOff: number) {
+    const stripe = await getUncachableStripeClient();
+    try {
+      await stripe.coupons.retrieve(id);
+      return;
+    } catch {
+      // Not found — create it below.
+    }
+    try {
+      await stripe.coupons.create({
+        id,
+        percent_off: percentOff,
+        duration: 'once',
+        name: `Launch offer — ${percentOff}% off`,
+      });
+      logger.info({ id, percentOff }, 'Created launch coupon');
+    } catch (err: any) {
+      if (err?.code === 'resource_already_exists') return;
+      throw err;
+    }
+  }
+
+  // Idempotently ensure a distinct Agency product + monthly price exists. The
+  // product is tagged with metadata.plan='agency' so the webhook can map a
+  // subscription back to the agency tier.
+  async ensureAgencyPrice(monthlyAmount: number) {
+    const stripe = await getUncachableStripeClient();
+
+    const products = await stripe.products.list({ active: true, limit: 100 });
+    const existing = products.data.find((p) => p.metadata?.plan === 'agency');
+
+    let productId: string;
+    if (existing) {
+      productId = existing.id;
+      const prices = await stripe.prices.list({ product: productId, active: true, limit: 100 });
+      if (prices.data.some((p) => p.recurring?.interval === 'month')) {
+        return;
+      }
+    } else {
+      const product = await stripe.products.create(
+        {
+          name: 'Agency Plan',
+          description: 'Unlimited AI captions & hashtags with priority processing, built for agencies and teams.',
+          metadata: { plan: 'agency' },
+        },
+        { idempotencyKey: 'capgen-agency-product' },
+      );
+      productId = product.id;
+    }
+
+    await stripe.prices.create(
+      {
+        product: productId,
+        unit_amount: monthlyAmount,
+        currency: 'usd',
+        recurring: { interval: 'month' },
+      },
+      { idempotencyKey: `capgen-agency-price-${productId}-${monthlyAmount}` },
+    );
+    logger.info({ product: productId, monthlyAmount }, 'Created agency price');
+  }
+
+  // Determines a subscription's plan tier by inspecting the product backing its
+  // price. Defaults to 'premium' for any paid subscription that isn't tagged
+  // as agency.
+  async resolvePlanForSubscription(subscriptionId: string): Promise<'premium' | 'agency'> {
+    try {
+      const stripe = await getUncachableStripeClient();
+      const sub = await stripe.subscriptions.retrieve(subscriptionId, {
+        expand: ['items.data.price.product'],
+      });
+      const product = sub.items.data[0]?.price?.product;
+      if (product && typeof product !== 'string' && !('deleted' in product && product.deleted)) {
+        if ((product as any).metadata?.plan === 'agency') return 'agency';
+      }
+    } catch (err) {
+      logger.error({ err, subscriptionId }, 'Failed to resolve plan for subscription');
+    }
+    return 'premium';
   }
 
   // Ensures the premium subscription product has a yearly price. Targets only
@@ -71,9 +197,21 @@ export class StripeService {
       logger.error({ stripeCustomerId }, 'No user found for Stripe customer ID');
       return;
     }
+    const plan = await this.resolvePlanForSubscription(subscriptionId);
     await storage.updateUserStripeInfo(user.clerkId, { stripeSubscriptionId: subscriptionId });
-    await storage.setUserPremium(user.clerkId, true);
-    logger.info({ clerkId: user.clerkId }, 'User upgraded to premium');
+    await storage.updateUserEntitlement(user.clerkId, { isPremium: true, plan });
+    logger.info({ clerkId: user.clerkId, plan }, 'User subscription activated');
+  }
+
+  // Grants credits for a completed one-time purchase. Idempotent via the
+  // checkout session id so duplicate webhook deliveries don't double-credit.
+  async handleCreditPurchase(sessionId: string, clerkId: string, credits: number) {
+    const granted = await storage.grantPurchasedCredits(sessionId, clerkId, credits);
+    if (!granted) {
+      logger.info({ sessionId }, 'Credit purchase already processed; skipping');
+      return;
+    }
+    logger.info({ clerkId, credits }, 'Credits granted');
   }
 
   async handleSubscriptionCancelled(stripeCustomerId: string) {
@@ -83,7 +221,7 @@ export class StripeService {
       return;
     }
     await storage.updateUserStripeInfo(user.clerkId, { stripeSubscriptionId: undefined });
-    await storage.setUserPremium(user.clerkId, false);
+    await storage.updateUserEntitlement(user.clerkId, { isPremium: false, plan: 'free' });
     logger.info({ clerkId: user.clerkId }, 'User downgraded from premium');
   }
 }

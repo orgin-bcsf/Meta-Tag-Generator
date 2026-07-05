@@ -4,6 +4,7 @@ import captionsRouter from "./captions";
 import thumbnailsRouter from "./thumbnails";
 import transcribeRouter from "./transcribe";
 import stripeRouter from "./stripe";
+import configRouter from "./config";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(captionsRouter);
 router.use(thumbnailsRouter);
 router.use(transcribeRouter);
 router.use(stripeRouter);
+router.use(configRouter);
 
 export default router;

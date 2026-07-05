@@ -3,9 +3,11 @@ import { logger } from "./lib/logger";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 import { stripeService } from "./stripeService";
+import { LAUNCH_COUPON_ID, LAUNCH_OFFER_PERCENT_OFF } from "./lib/launchOffer";
 
-// Annual plan price in the smallest currency unit (e.g. cents). ~$79/yr.
-const ANNUAL_PRICE_AMOUNT = 7900;
+// Prices in the smallest currency unit (cents).
+const ANNUAL_PRICE_AMOUNT = 7900; // ~$79/yr premium
+const AGENCY_PRICE_AMOUNT = 2900; // $29/mo agency
 
 const rawPort = process.env["PORT"];
 
@@ -39,12 +41,22 @@ async function initStripe() {
     await stripeSync.findOrCreateManagedWebhook(`${webhookBaseUrl}/api/stripe/webhook`);
     logger.info('Webhook configured');
 
-    // Idempotently ensure an annual plan price exists (runs in both test and
-    // live environments; guarded so a failure never blocks startup).
+    // Idempotently ensure our pricing objects exist (annual price, agency tier,
+    // launch coupon). Each is guarded so a failure never blocks startup.
     try {
       await stripeService.ensureAnnualPrice(ANNUAL_PRICE_AMOUNT);
     } catch (err) {
       logger.error({ err }, 'Failed to ensure annual price');
+    }
+    try {
+      await stripeService.ensureAgencyPrice(AGENCY_PRICE_AMOUNT);
+    } catch (err) {
+      logger.error({ err }, 'Failed to ensure agency price');
+    }
+    try {
+      await stripeService.ensureLaunchCoupon(LAUNCH_COUPON_ID, LAUNCH_OFFER_PERCENT_OFF);
+    } catch (err) {
+      logger.error({ err }, 'Failed to ensure launch coupon');
     }
 
     stripeSync.syncBackfill()

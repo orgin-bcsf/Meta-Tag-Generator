@@ -4,6 +4,11 @@ import { storage } from "../storage";
 
 export const FREE_GENERATION_LIMIT = 3;
 
+// One-time credit pack sold for users who don't want a subscription.
+export const CREDIT_PACK = { credits: 20, amount: 500 } as const;
+
+export type Plan = "free" | "premium" | "agency";
+
 export async function getOrCreateUser(clerkId: string): Promise<User> {
   let user = await storage.getUser(clerkId);
   if (!user) {

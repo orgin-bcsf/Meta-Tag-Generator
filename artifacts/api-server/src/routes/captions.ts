@@ -9,10 +9,25 @@ import {
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middlewares/requireAuth";
-import { captionGenerateRateLimit } from "../middlewares/aiRateLimit";
+import { captionGenerateRateLimit, anonCaptionRateLimit } from "../middlewares/aiRateLimit";
 import { storage } from "../storage";
 import { getOrCreateUser, FREE_GENERATION_LIMIT } from "../lib/users";
 import OpenAI from "openai";
+
+// Cookie that marks an anonymous visitor as having used their one free "try it"
+// generation. It's a soft gate (a user can clear cookies); the IP rate limit is
+// the real abuse backstop.
+const ANON_TRY_COOKIE = "capgen_anon_used";
+
+// For a non-premium user, spend a free-trial generation first, then fall back to
+// purchased credits. Both operations are atomic. Returns true if a generation
+// was allowed (and charged), false if the user has nothing left to spend.
+async function consumeGenerationQuota(clerkId: string): Promise<boolean> {
+  const usedFree = await storage.consumeFreeGeneration(clerkId, FREE_GENERATION_LIMIT);
+  if (usedFree) return true;
+  const usedCredit = await storage.consumeCredit(clerkId);
+  return usedCredit != null;
+}
 
 const router: IRouter = Router();
 
@@ -82,11 +97,11 @@ router.post("/captions/generate", requireAuth, captionGenerateRateLimit, async (
 
   const { description, mood } = parsed.data;
 
-  // Atomically consume a free credit up front for non-premium users. This
-  // charges on attempt so the quota can't be bypassed and can't be raced.
+  // Charge on attempt (free trial, then credits) so the quota can't be bypassed
+  // or raced. Premium/agency users are unlimited.
   if (!user.isPremium) {
-    const consumed = await storage.consumeFreeGeneration(clerkId, FREE_GENERATION_LIMIT);
-    if (!consumed) {
+    const allowed = await consumeGenerationQuota(clerkId);
+    if (!allowed) {
       res.status(403).json({ error: "free_limit_reached" });
       return;
     }
@@ -154,12 +169,12 @@ router.post("/captions/generate/stream", requireAuth, captionGenerateRateLimit, 
 
   const { description, mood } = parsed.data;
 
-  // Atomically consume a free credit before streaming starts. Consuming up
+  // Charge before streaming starts (free trial, then credits). Consuming up
   // front (rather than after completion) means a client disconnect can't be
   // used to receive generated content without spending quota.
   if (!user.isPremium) {
-    const consumed = await storage.consumeFreeGeneration(clerkId, FREE_GENERATION_LIMIT);
-    if (!consumed) {
+    const allowed = await consumeGenerationQuota(clerkId);
+    if (!allowed) {
       res.status(403).json({ error: "free_limit_reached" });
       return;
     }
@@ -240,6 +255,62 @@ router.post("/captions/generate/stream", requireAuth, captionGenerateRateLimit, 
       write({ type: "error", error: "Caption generation failed" });
       res.end();
     }
+  }
+});
+
+// Public "try before signup" endpoint: one free, non-streaming generation for
+// anonymous visitors. No auth. Gated by a cookie (one per visitor) plus an IP
+// rate limit as the abuse backstop. Results are NOT persisted (no account yet).
+router.post("/captions/generate/public", anonCaptionRateLimit, async (req, res): Promise<void> => {
+  if (req.cookies?.[ANON_TRY_COOKIE]) {
+    res.status(403).json({ error: "signup_required" });
+    return;
+  }
+
+  const parsed = GenerateCaptionsBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { description, mood } = parsed.data;
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      max_tokens: 500,
+      messages: buildCaptionMessages(description, mood),
+    });
+
+    const content = completion.choices[0]?.message?.content;
+    if (!content) {
+      res.status(500).json({ error: "No response from AI" });
+      return;
+    }
+
+    let parsed_ai: { captions: string[]; hashtags: string[] };
+    try {
+      parsed_ai = JSON.parse(content);
+    } catch {
+      req.log.error({ content }, "Failed to parse AI JSON response (public)");
+      res.status(500).json({ error: "Failed to parse AI response" });
+      return;
+    }
+
+    // Mark this visitor as having used their free try. httpOnly so client JS
+    // can't trivially read/forge it; long-lived so it persists across visits.
+    res.cookie(ANON_TRY_COOKIE, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 1000 * 60 * 60 * 24 * 30,
+      path: "/",
+    });
+
+    res.json({ captions: parsed_ai.captions, hashtags: parsed_ai.hashtags });
+  } catch (err) {
+    logger.error({ err }, "Public caption generation failed");
+    res.status(500).json({ error: "Caption generation failed" });
   }
 });
 
