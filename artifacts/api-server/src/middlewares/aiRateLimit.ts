@@ -49,3 +49,16 @@ export const transcribeRateLimit = rateLimit({
   message: { error: "rate_limit_exceeded" },
   skipFailedRequests: false,
 });
+
+// Voice chat is a cost-amplifying speech-to-speech operation (each turn runs
+// transcription + gpt-audio streaming). Keep the per-user turn budget tight to
+// bound OpenAI spend, in line with the other paid audio route (transcribe).
+export const voiceChatRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: userKeyGenerator,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "rate_limit_exceeded" },
+  skipFailedRequests: false,
+});

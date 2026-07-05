@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type, Coins, Building2, X, Zap } from "lucide-react";
+import { Sparkles, History as HistoryIcon, Loader2, ArrowRight, Crown, LogOut, Settings, Mic, Square, Image as ImageIcon, Download, Type, Coins, Building2, X, Zap, AudioLines } from "lucide-react";
 import {
   useGenerateThumbnail,
   useListCaptionHistory,
@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAppConfig } from "@/hooks/use-app-config";
 import { LaunchCountdown } from "@/components/launch-countdown";
 import PricingPage from "./pricing";
+import { VoiceChat } from "@/components/voice-chat";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -221,7 +222,7 @@ export default function Dashboard() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [language, setLanguage] = useState("auto");
-  const [tab, setTab] = useState<"captions" | "thumbnail">("captions");
+  const [tab, setTab] = useState<"captions" | "thumbnail" | "voice">("captions");
   const [thumbStyle, setThumbStyle] = useState<ThumbStyle>("bold");
   const [thumbFormat, setThumbFormat] = useState<"landscape" | "portrait">("landscape");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -656,6 +657,15 @@ export default function Dashboard() {
               <ImageIcon className="w-4 h-4" />
               Thumbnail
             </button>
+            <button
+              type="button"
+              onClick={() => setTab("voice")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition-colors ${tab === "voice" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              data-testid="tab-voice"
+            >
+              <AudioLines className="w-4 h-4" />
+              Voice
+            </button>
           </div>
 
           <div>
@@ -664,10 +674,15 @@ export default function Dashboard() {
                 <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Craft captions<br /><span className="gold-text italic">worth watching.</span></h2>
                 <p className="text-lg text-muted-foreground">Drop your video idea and let AI craft the perfect hook.</p>
               </>
-            ) : (
+            ) : tab === "thumbnail" ? (
               <>
                 <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Design thumbnails<br /><span className="gold-text italic">worth clicking.</span></h2>
                 <p className="text-lg text-muted-foreground">Describe your video and let AI paint a scroll-stopping thumbnail.</p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-5xl font-display font-bold tracking-tight mb-4 leading-[1.05]">Talk it out<br /><span className="gold-text italic">out loud.</span></h2>
+                <p className="text-lg text-muted-foreground">Brainstorm captions and hooks in a real voice conversation with AI.</p>
               </>
             )}
           </div>
@@ -879,6 +894,13 @@ export default function Dashboard() {
         </section>
 
         <section className="lg:col-span-8">
+          {tab === "voice" ? (
+            <VoiceChat
+              isPremium={isPremium}
+              onUpgrade={() => setShowPricing(true)}
+              basePath={BASE_URL}
+            />
+          ) : (
           <div className="bg-muted/30 rounded-3xl p-6 sm:p-10 min-h-[500px] border shadow-inner">
             {tab === "captions" && (<>
             {isPending && !streamText && (
@@ -1030,6 +1052,7 @@ export default function Dashboard() {
               )}
             </>)}
           </div>
+          )}
         </section>
       </main>
 

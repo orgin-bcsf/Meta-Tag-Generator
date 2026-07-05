@@ -86,6 +86,10 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
 app.use(cookieParser());
+// Voice chat sends base64-encoded audio that exceeds the default JSON body
+// limit. Register a larger parser for this route before the global parser so
+// the global express.json() sees the body already parsed and skips it.
+app.use("/api/openai/voice-chat", express.json({ limit: "25mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
