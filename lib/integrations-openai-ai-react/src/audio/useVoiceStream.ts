@@ -248,6 +248,13 @@ export function useVoiceStream({ workletPath, ...callbacks }: StreamCallbacks) {
     };
   }, []);
 
+  /** Abort any in-flight request and immediately halt audio playback. */
+  const stopStream = useCallback(() => {
+    activeRequestRef.current?.abort();
+    activeRequestRef.current = null;
+    playbackRef.current.clear();
+  }, []);
+
   const streamVoiceResponse = useCallback(
     async (url: string, audioBlob: Blob): Promise<void> => {
       activeRequestRef.current?.abort();
@@ -388,5 +395,5 @@ export function useVoiceStream({ workletPath, ...callbacks }: StreamCallbacks) {
     []
   );
 
-  return { streamVoiceResponse, playbackState: playback.state };
+  return { streamVoiceResponse, stopStream, playbackState: playback.state };
 }

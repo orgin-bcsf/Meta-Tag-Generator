@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
-  useVoiceRecorder,
+  useVadRecorder,
   useVoiceStream,
 } from "@workspace/integrations-openai-ai-react";
-import { Mic, Square, Loader2, AudioLines, Volume2 } from "lucide-react";
+import { Mic, Phone, PhoneOff, AudioLines, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
 type Role = "user" | "assistant";
@@ -30,6 +31,8 @@ interface VoiceChatCoreProps {
   className?: string;
 }
 
+type VadHandle = ReturnType<typeof useVadRecorder>;
+
 export function VoiceChatCore({
   endpoint,
   workletPath,
@@ -39,11 +42,26 @@ export function VoiceChatCore({
   const [profile, setProfile] = useState<ProfileId>("professional");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<Status>("idle");
+  const [active, setActive] = useState(false);
+
+  const activeRef = useRef(false);
+  const profileRef = useRef<ProfileId>(profile);
+  profileRef.current = profile;
   const assistantStartedRef = useRef(false);
+  const vadRef = useRef<VadHandle | null>(null);
 
-  const { state: recState, startRecording, stopRecording } = useVoiceRecorder();
+  const stopStreamRef = useRef<(() => void) | null>(null);
 
-  const { streamVoiceResponse } = useVoiceStream({
+  const endConversation = useCallback(() => {
+    activeRef.current = false;
+    setActive(false);
+    vadRef.current?.stop();
+    stopStreamRef.current?.();
+    assistantStartedRef.current = false;
+    setStatus("idle");
+  }, []);
+
+  const { streamVoiceResponse, stopStream } = useVoiceStream({
     workletPath,
     onUserTranscript: (text) => {
       const trimmed = text.trim();
@@ -63,11 +81,15 @@ export function VoiceChatCore({
     },
     onComplete: () => {
       assistantStartedRef.current = false;
-      setStatus("idle");
+      if (activeRef.current) {
+        setStatus("listening");
+        vadRef.current?.resume();
+      } else {
+        setStatus("idle");
+      }
     },
     onError: (err) => {
       assistantStartedRef.current = false;
-      setStatus("idle");
       const rateLimited = /\b429\b/.test(err.message);
       toast({
         variant: "destructive",
@@ -76,35 +98,37 @@ export function VoiceChatCore({
           ? "You've used up the free voice demo for now. Create a free account to keep talking."
           : "Something interrupted the conversation. Please try again.",
       });
+      if (rateLimited) {
+        endConversation();
+      } else if (activeRef.current) {
+        setStatus("listening");
+        vadRef.current?.resume();
+      } else {
+        setStatus("idle");
+      }
     },
   });
 
-  const isRecording = recState === "recording";
-  const isBusy = status === "thinking" || status === "speaking";
-
-  async function handleMicClick() {
-    if (isRecording) {
-      setStatus("thinking");
-      const blob = await stopRecording();
+  const vad = useVadRecorder({
+    onUtterance: async (blob) => {
+      if (!activeRef.current) return;
       if (blob.size === 0) {
-        setStatus("idle");
-        toast({
-          variant: "destructive",
-          title: "Nothing recorded",
-          description:
-            "We didn't catch any audio. Hold the button and speak a little longer.",
-        });
+        vadRef.current?.resume();
         return;
       }
+      setStatus("thinking");
       assistantStartedRef.current = false;
       try {
-        await streamVoiceResponse(`${endpoint}?voice=${profile}`, blob);
+        await streamVoiceResponse(`${endpoint}?voice=${profileRef.current}`, blob);
       } catch {
-        // onError already surfaced a toast and reset status.
+        // onError already surfaced a toast and re-armed / ended.
       }
-      return;
-    }
+    },
+  });
+  vadRef.current = vad;
+  stopStreamRef.current = stopStream;
 
+  const startConversation = useCallback(async () => {
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices?.getUserMedia
@@ -118,10 +142,15 @@ export function VoiceChatCore({
       return;
     }
 
+    activeRef.current = true;
+    setActive(true);
+    setStatus("listening");
     try {
-      await startRecording();
-      setStatus("listening");
+      await vadRef.current?.start();
     } catch (err) {
+      activeRef.current = false;
+      setActive(false);
+      setStatus("idle");
       const name = (err as { name?: string })?.name;
       let description = "Please allow microphone access to talk with the AI.";
       if (name === "NotAllowedError" || name === "SecurityError") {
@@ -135,16 +164,19 @@ export function VoiceChatCore({
       }
       toast({ variant: "destructive", title: "Microphone needed", description });
     }
-  }
+  }, [toast]);
 
+  const isUserSpeaking = active && vad.state === "speaking";
   const statusLabel =
-    status === "listening"
-      ? "Listening…"
-      : status === "thinking"
-        ? "Thinking…"
-        : status === "speaking"
-          ? "Speaking…"
-          : "Tap to talk";
+    status === "thinking"
+      ? "Thinking…"
+      : status === "speaking"
+        ? "Speaking…"
+        : isUserSpeaking
+          ? "I'm listening…"
+          : active
+            ? "Listening — just start talking"
+            : "Tap to start a conversation";
 
   return (
     <div
@@ -157,7 +189,7 @@ export function VoiceChatCore({
             key={p.id}
             type="button"
             onClick={() => setProfile(p.id)}
-            disabled={isRecording || isBusy}
+            disabled={active}
             data-testid={`voice-profile-${p.id}`}
             className={`rounded-2xl border-2 px-4 py-2 text-left transition-all disabled:opacity-50 ${
               profile === p.id
@@ -177,8 +209,8 @@ export function VoiceChatCore({
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center opacity-60">
             <AudioLines className="h-14 w-14 text-muted-foreground" />
             <p className="max-w-xs text-muted-foreground">
-              Tap the mic, ask for caption ideas or a fresh hook, and the AI will
-              talk it through with you.
+              Start the conversation and just talk — the AI listens, replies out
+              loud, and waits for your next line. Fully hands-free.
             </p>
           </div>
         ) : (
@@ -202,36 +234,60 @@ export function VoiceChatCore({
         )}
       </div>
 
-      {/* Mic control */}
-      <div className="flex flex-col items-center gap-3 border-t bg-white p-6">
-        <button
-          type="button"
-          onClick={handleMicClick}
-          disabled={status === "thinking"}
-          data-testid="button-voice-mic"
-          aria-label={isRecording ? "Stop and send" : "Start talking"}
-          className={`relative flex h-20 w-20 items-center justify-center rounded-full shadow-lg transition-all disabled:opacity-60 ${
-            isRecording
-              ? "scale-105 bg-destructive text-white"
-              : "bg-primary text-primary-foreground hover:-translate-y-1"
+      {/* Live status + call control */}
+      <div className="flex flex-col items-center gap-4 border-t bg-white p-6">
+        <div
+          className={`relative flex h-20 w-20 items-center justify-center rounded-full transition-all ${
+            status === "thinking"
+              ? "bg-muted text-muted-foreground"
+              : status === "speaking"
+                ? "bg-primary/15 text-primary"
+                : isUserSpeaking
+                  ? "scale-105 bg-primary text-primary-foreground"
+                  : active
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted text-muted-foreground"
           }`}
+          aria-hidden
         >
-          {isRecording && (
-            <span className="absolute inset-0 rounded-full bg-destructive/40 animate-ping" />
+          {(isUserSpeaking || status === "speaking") && (
+            <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
           )}
           {status === "thinking" ? (
             <Loader2 className="h-8 w-8 animate-spin" />
           ) : status === "speaking" ? (
-            <Volume2 className="h-8 w-8" />
-          ) : isRecording ? (
-            <Square className="h-7 w-7 fill-current" />
+            <AudioLines className="h-8 w-8" />
           ) : (
             <Mic className="h-8 w-8" />
           )}
-        </button>
+        </div>
+
         <p className="text-sm font-semibold text-muted-foreground">
           {statusLabel}
         </p>
+
+        {active ? (
+          <Button
+            variant="destructive"
+            size="lg"
+            className="h-12 rounded-full px-6 font-bold"
+            onClick={endConversation}
+            data-testid="button-voice-end"
+          >
+            <PhoneOff className="mr-2 h-4 w-4" />
+            End conversation
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            className="h-12 rounded-full px-6 font-bold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-1"
+            onClick={startConversation}
+            data-testid="button-voice-start"
+          >
+            <Phone className="mr-2 h-4 w-4" />
+            Start conversation
+          </Button>
+        )}
       </div>
     </div>
   );
