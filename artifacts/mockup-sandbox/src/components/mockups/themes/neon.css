@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&display=swap');
+
+:root {
+  --ns-bg: #030305;
+  --ns-fg: #f8f8f8;
+  --ns-magenta: #f40076;
+  --ns-cyan: #00f0ff;
+  --ns-purple: #8b00ff;
+}
+
+.neon-theme {
+  background-color: var(--ns-bg);
+  color: var(--ns-fg);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.neon-theme ::selection {
+  background-color: var(--ns-magenta);
+  color: #fff;
+}
+
+.font-display {
+  font-family: 'Syne', sans-serif;
+}
+
+.font-mono {
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.neon-glow-magenta {
+  box-shadow: 0 0 25px rgba(244, 0, 118, 0.4), inset 0 0 12px rgba(244, 0, 118, 0.15);
+}
+
+.neon-glow-cyan {
+  box-shadow: 0 0 25px rgba(0, 240, 255, 0.4), inset 0 0 12px rgba(0, 240, 255, 0.15);
+}
+
+.neon-text-glow {
+  text-shadow: 0 0 25px rgba(244, 0, 118, 0.7);
+}
+
+.neon-text-glow-cyan {
+  text-shadow: 0 0 25px rgba(0, 240, 255, 0.7);
+}
+
+.bg-grid-pattern {
+  background-size: 50px 50px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  mask-image: radial-gradient(circle at center, black, transparent 80%);
+}
+
+.glass-panel {
+  background: rgba(10, 10, 15, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glass-panel-active {
+  background: rgba(20, 10, 25, 0.8);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgba(244, 0, 118, 0.3);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(244, 0, 118, 0.15);
+}
+
+.glow-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(120px);
+  z-index: 0;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.orb-magenta { background: var(--ns-magenta); }
+.orb-cyan { background: var(--ns-cyan); }
+.orb-purple { background: var(--ns-purple); }
+
+.animate-pulse-slow {
+  animation: nsPulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes nsPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
