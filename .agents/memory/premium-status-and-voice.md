@@ -36,6 +36,18 @@ and POSTs it to `/captions/transcribe` (OpenAI `gpt-4o-mini-transcribe`, premium
   published app / a real browser tab. Surface distinct toasts for
   NotAllowedError / NotFoundError / NotReadableError so the cause is visible.
 
+## Voice-to-voice playback: AudioContext must be resumed
+
+The voice-chat playback (`useAudioPlayback`) creates its `AudioContext` *after*
+`await stopRecording()` and other awaits — i.e. outside the synchronous user
+gesture. Browsers then create the context in the `suspended` state and it never
+produces sound, so the assistant's spoken reply is silent even though transcript
+text streams in fine.
+**Rule:** after creating an AudioContext that isn't opened directly inside a
+click handler, call `await ctx.resume()` (and defensively `ctx.resume()` before
+pushing samples).
+**How to apply:** any streamed/worklet audio playback kicked off after awaits.
+
 ## Multi-language transcription
 
 `gpt-4o-mini-transcribe` auto-detects language when `language` is omitted. To let

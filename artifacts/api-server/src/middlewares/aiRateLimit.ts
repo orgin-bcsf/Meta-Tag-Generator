@@ -62,3 +62,16 @@ export const voiceChatRateLimit = rateLimit({
   message: { error: "rate_limit_exceeded" },
   skipFailedRequests: false,
 });
+
+// Public, unauthenticated voice-chat demo on the landing page. Each turn runs
+// transcription + gpt-audio, so keep the anonymous per-IP budget very low to
+// bound OpenAI spend from guests before they sign up.
+export const voiceChatDemoRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 6,
+  keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : "anonymous"),
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "rate_limit_exceeded" },
+  skipFailedRequests: false,
+});

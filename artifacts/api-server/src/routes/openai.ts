@@ -5,8 +5,12 @@ import {
   ensureCompatibleFormat,
   speechToText,
 } from "@workspace/integrations-openai-ai-server/audio";
+import type { Request, Response } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
-import { voiceChatRateLimit } from "../middlewares/aiRateLimit";
+import {
+  voiceChatRateLimit,
+  voiceChatDemoRateLimit,
+} from "../middlewares/aiRateLimit";
 import { getOrCreateUser } from "../lib/users";
 import { logger } from "../lib/logger";
 
@@ -32,18 +36,7 @@ const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 const TURN_TIMEOUT_MS = 60_000;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
-router.post(
-  "/openai/voice-chat",
-  requireAuth,
-  voiceChatRateLimit,
-  async (req, res): Promise<void> => {
-    const clerkId = (req as { userId?: string }).userId ?? "";
-    const user = await getOrCreateUser(clerkId);
-    if (!user.isPremium) {
-      res.status(403).json({ error: "premium_required" });
-      return;
-    }
-
+async function runVoiceChat(req: Request, res: Response): Promise<void> {
     const audio =
       typeof req.body?.audio === "string" ? (req.body.audio as string) : "";
     if (!audio || !BASE64_RE.test(audio) || audio.length % 4 !== 0) {
@@ -160,6 +153,31 @@ router.post(
         res.status(500).json({ error: "voice_chat_failed" });
       }
     }
+}
+
+// Premium, authenticated voice chat used in the dashboard.
+router.post(
+  "/openai/voice-chat",
+  requireAuth,
+  voiceChatRateLimit,
+  async (req, res): Promise<void> => {
+    const clerkId = (req as { userId?: string }).userId ?? "";
+    const user = await getOrCreateUser(clerkId);
+    if (!user.isPremium) {
+      res.status(403).json({ error: "premium_required" });
+      return;
+    }
+    await runVoiceChat(req, res);
+  },
+);
+
+// Public, unauthenticated demo on the landing page. A hard per-IP rate limit
+// bounds anonymous OpenAI spend; there is no auth or premium gate here.
+router.post(
+  "/openai/voice-chat/public",
+  voiceChatDemoRateLimit,
+  async (req, res): Promise<void> => {
+    await runVoiceChat(req, res);
   },
 );
 

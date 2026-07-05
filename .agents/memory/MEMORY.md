@@ -2,6 +2,7 @@
 - [Production deploy topology](production-deploy-topology.md) — two-artifact autoscale deploy; Replit-managed Clerk (host-derived, no key mapping), connector-based Stripe (live keys go in Publish pane), shared-secret Postgres.
 - [Verifying secrets safely](verifying-secrets-safely.md) — validate an API-key secret via restarted workflow's /proc environ piped to wc/curl (never print it); inline requestEnvVar prompt can truncate long keys — use the Secrets GUI tab.
 - [Premium status caching & voice input](premium-status-and-voice.md) — per-user status endpoints (subscription-status) must be Cache-Control:no-store or premium goes stale; MediaRecorder cross-browser/iframe mic pitfalls.
+- [Dev-ambient system tools absent in deploys](system-deps-deploy.md) — binaries like ffmpeg resolve in dev via replit-runtime-path but throw ENOENT in prod unless declared via installSystemDependencies.
 - [NOT NULL migration post-merge gotcha](notnull-migration-postmerge-gotcha.md) — adding NOT NULL col via merged task stalls non-interactive drizzle push → "column does not exist" in dev+prod; fix dev by SQL, prod by re-publish.
 - [React composite lib peer deps](react-lib-peer-deps.md) — a lib/* that imports react needs react + @types/react as devDeps (auto-install-peers=false); peer-only fails tsc --build.
 - [Stripe integration gotchas](stripe-integration-gotchas.md) — /products reads synced stripe.* schema (lags runtime-created SKUs); webhook app-logic must return non-2xx to retry; credit grant must be one atomic idempotent txn.

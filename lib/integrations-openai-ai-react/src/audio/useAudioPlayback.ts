@@ -70,11 +70,22 @@ export function useAudioPlayback(workletPath: string) {
     ctxRef.current = ctx;
     workletRef.current = worklet;
     readyRef.current = true;
+
+    // Browsers create an AudioContext in the "suspended" state unless it is
+    // opened directly inside a user gesture. We init after awaiting the recorder
+    // stop, so resume explicitly or no audio will ever play.
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
   }, [workletPath]);
 
   /** Push audio directly (no sequencing) - for simple streaming */
   const pushAudio = useCallback((base64Audio: string) => {
     if (!workletRef.current) return;
+    const ctx = ctxRef.current;
+    if (ctx && ctx.state === "suspended") {
+      void ctx.resume();
+    }
     const samples = decodePCM16ToFloat32(base64Audio);
     workletRef.current.port.postMessage({ type: "audio", samples });
     setState("playing");
