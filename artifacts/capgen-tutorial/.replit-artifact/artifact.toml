@@ -1,0 +1,31 @@
+kind = "video"
+previewPath = "/capgen-tutorial/"
+title = "How to Use CapGen"
+version = "1.0.0"
+id = "artifacts/capgen-tutorial"
+router = "path"
+
+[[integratedSkills]]
+name = "video-js"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/capgen-tutorial/" ]
+localPort = 25576
+
+[services.development]
+run = "pnpm --filter @workspace/capgen-tutorial run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/capgen-tutorial", "run", "build" ]
+publicDir = "artifacts/capgen-tutorial/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25576"
+BASE_PATH = "/capgen-tutorial/"
