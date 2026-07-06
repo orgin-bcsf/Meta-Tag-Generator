@@ -1,0 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+.emerald-slate-theme {
+  --bg-page: #0f172a;
+  --text-main: #e2e8f0;
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --bg-card: #1e293b;
+  --bg-surface: #334155;
+  --border-subtle: #334155;
+  --border-strong: #475569;
+  --text-muted: #94a3b8;
+  
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  min-height: 100vh;
+}
+
+.emerald-slate-theme ::selection {
+  background-color: var(--accent);
+  color: var(--bg-page);
+}
+
+.emerald-slate-theme .glass-card {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+}
