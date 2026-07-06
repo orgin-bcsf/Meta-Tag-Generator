@@ -25,3 +25,19 @@ queued PCM; you must post a `clear` to the worklet (exposed as a `stopStream`
 that aborts + clears) or the reply plays on past hang-up.
 **How to apply:** any push-to-worklet streaming playback needs an explicit
 stop/clear wired into the end/cancel path, not just fetch abort.
+
+## Server: don't block the spoken reply on display-only Whisper
+
+**Rule:** the voice-chat turn uses `gpt-audio` which takes the user's audio
+directly as `input_audio` — it does NOT need a text transcript. The Whisper
+`speechToText` call is purely to show the user's words in the chat log, so it
+must run CONCURRENTLY with the `gpt-audio` reply stream, not be awaited before
+it. Awaiting it first added ~2-3s to time-to-first-audio every turn.
+**Why:** the transcription is a serial cost on the critical path for no reason;
+parallelizing removes it from perceived latency. Fire it as a promise that
+sends its `user_transcript` SSE event on resolve (with its own `.catch`).
+**How to apply:** on a NORMAL finish, `await` the transcription promise before
+`res.end()` so a late `user_transcript` isn't written after the stream closes
+(and guard `send()` with `!res.writableEnded`). On an ABORTED turn (client
+disconnect / deadline), do NOT await it — tear down immediately, or a disconnect
+keeps the request + paid work alive until Whisper returns.

@@ -77,22 +77,27 @@ async function runVoiceChat(req: Request, res: Response): Promise<void> {
     res.flushHeaders?.();
 
     const send = (obj: unknown): void => {
-      res.write(`data: ${JSON.stringify(obj)}\n\n`);
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`);
     };
 
     try {
       const { buffer, format } = await ensureCompatibleFormat(audioBuffer);
 
       // Best-effort transcription of the user's turn so the chat shows both
-      // sides. A failure here should not abort the assistant's spoken reply.
-      try {
-        const userText = await speechToText(buffer, format);
-        if (userText.trim()) {
-          send({ type: "user_transcript", data: userText.trim() });
-        }
-      } catch (err) {
-        logger.warn({ err }, "voice-chat: user transcription failed");
-      }
+      // sides. The assistant reply (gpt-audio) consumes the audio directly and
+      // does NOT need this text, so run it CONCURRENTLY with the reply instead
+      // of blocking on it — otherwise every turn pays Whisper latency before
+      // the spoken response can even start. A failure here must not abort the
+      // reply. Awaited before res.end() so we never write after the stream ends.
+      const transcriptionPromise = speechToText(buffer, format)
+        .then((userText) => {
+          if (userText.trim()) {
+            send({ type: "user_transcript", data: userText.trim() });
+          }
+        })
+        .catch((err) => {
+          logger.warn({ err }, "voice-chat: user transcription failed");
+        });
 
       const audioBase64 = buffer.toString("base64");
       const stream = await openai.chat.completions.create(
@@ -129,6 +134,16 @@ async function runVoiceChat(req: Request, res: Response): Promise<void> {
         if (delta.audio?.data) {
           send({ type: "audio", data: delta.audio.data });
         }
+      }
+
+      // On a normal finish, let the concurrent transcription settle so its
+      // user_transcript (if any) is flushed before we close the stream — it has
+      // usually resolved long before the spoken reply finishes, so this rarely
+      // adds latency. On an aborted turn (client disconnect / deadline) do NOT
+      // wait on Whisper: tear down immediately so a disconnect can't keep the
+      // request (and paid work) alive until transcription returns.
+      if (!controller.signal.aborted) {
+        await transcriptionPromise;
       }
 
       cleanup();
