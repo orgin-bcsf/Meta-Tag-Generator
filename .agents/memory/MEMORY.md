@@ -9,4 +9,5 @@
 - [React composite lib peer deps](react-lib-peer-deps.md) — a lib/* that imports react needs react + @types/react as devDeps (auto-install-peers=false); peer-only fails tsc --build.
 - [Stripe integration gotchas](stripe-integration-gotchas.md) — /products reads synced stripe.* schema (lags runtime-created SKUs); webhook app-logic must return non-2xx to retry; credit grant must be one atomic idempotent txn.
 - [Free-tier metering & startup Stripe price](free-tier-metering-and-startup-stripe.md) — consume AI quota via single conditional UPDATE before the call (no TOCTOU, no stream-disconnect bypass); create startup Stripe prices idempotently (target monthly's product + idempotencyKey).
+- [OpenAI JSON output reliability](openai-json-parse-reliability.md) — gpt-4o-mini intermittently emits trailing-comma/fenced JSON → 500s; fix with BOTH response_format:json_object AND a trailing-comma-stripping parser.
 - [express-rate-limit v8 IPv6 keyGenerator](express-rate-limit-ipv6.md) — custom keyGenerator touching req.ip throws ERR_ERL_KEY_GEN_IPV6 (non-fatal, but IPv6 bypass); wrap IP fallback in ipKeyGenerator().

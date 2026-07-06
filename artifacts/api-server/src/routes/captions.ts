@@ -84,6 +84,18 @@ Rules:
   ];
 }
 
+// gpt-4o-mini occasionally emits JSON wrapped in markdown fences or with a
+// trailing comma before a closing ] / }, which makes JSON.parse throw and turns
+// a normal generation into a 500 the user has to retry. Strip those artifacts
+// before parsing so a stray comma never fails the whole request.
+function parseCaptionJson(raw: string): { captions: string[]; hashtags: string[] } {
+  let text = raw.trim();
+  const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fence) text = fence[1].trim();
+  text = text.replace(/,(\s*[}\]])/g, "$1");
+  return JSON.parse(text);
+}
+
 router.post("/captions/generate", requireAuth, captionGenerateRateLimit, async (req, res): Promise<void> => {
   const clerkId: string = (req as any).userId;
 
@@ -111,6 +123,7 @@ router.post("/captions/generate", requireAuth, captionGenerateRateLimit, async (
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       max_tokens: 500,
+      response_format: { type: "json_object" },
       messages: buildCaptionMessages(description, mood),
     });
 
@@ -122,7 +135,7 @@ router.post("/captions/generate", requireAuth, captionGenerateRateLimit, async (
 
     let parsed_ai: { captions: string[]; hashtags: string[] };
     try {
-      parsed_ai = JSON.parse(content);
+      parsed_ai = parseCaptionJson(content);
     } catch {
       req.log.error({ content }, "Failed to parse AI JSON response");
       res.status(500).json({ error: "Failed to parse AI response" });
@@ -199,6 +212,7 @@ router.post("/captions/generate/stream", requireAuth, captionGenerateRateLimit, 
       model: "gpt-4o-mini",
       max_tokens: 500,
       stream: true,
+      response_format: { type: "json_object" },
       messages: buildCaptionMessages(description, mood),
     });
 
@@ -216,7 +230,7 @@ router.post("/captions/generate/stream", requireAuth, captionGenerateRateLimit, 
 
     let parsed_ai: { captions: string[]; hashtags: string[] };
     try {
-      parsed_ai = JSON.parse(full);
+      parsed_ai = parseCaptionJson(full);
     } catch {
       req.log.error({ full }, "Failed to parse AI JSON response (stream)");
       write({ type: "error", error: "Failed to parse AI response" });
@@ -279,6 +293,7 @@ router.post("/captions/generate/public", anonCaptionRateLimit, async (req, res):
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       max_tokens: 500,
+      response_format: { type: "json_object" },
       messages: buildCaptionMessages(description, mood),
     });
 
@@ -290,7 +305,7 @@ router.post("/captions/generate/public", anonCaptionRateLimit, async (req, res):
 
     let parsed_ai: { captions: string[]; hashtags: string[] };
     try {
-      parsed_ai = JSON.parse(content);
+      parsed_ai = parseCaptionJson(content);
     } catch {
       req.log.error({ content }, "Failed to parse AI JSON response (public)");
       res.status(500).json({ error: "Failed to parse AI response" });
