@@ -6,5 +6,6 @@ export const modules: ModuleMap = {
   "./components/mockups/themes/MonoEditorial.tsx": () => import("../components/mockups/themes/MonoEditorial.tsx"),
   "./components/mockups/themes/NeonStudio.tsx": () => import("../components/mockups/themes/NeonStudio.tsx"),
   "./components/mockups/themes/RetroRiso.tsx": () => import("../components/mockups/themes/RetroRiso.tsx"),
-  "./components/mockups/themes/SunsetPop.tsx": () => import("../components/mockups/themes/SunsetPop.tsx")
+  "./components/mockups/themes/SunsetPop.tsx": () => import("../components/mockups/themes/SunsetPop.tsx"),
+  "./components/mockups/themes/ThemeToggle.tsx": () => import("../components/mockups/themes/ThemeToggle.tsx")
 };

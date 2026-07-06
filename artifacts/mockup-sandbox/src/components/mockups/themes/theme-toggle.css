@@ -1,0 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+
+.ts-root {
+  /* Light theme (default) */
+  --bg: #f4f7f6;
+  --text: #2c3e50;
+  --primary: #3498db;
+  --card: #ffffff;
+  --muted: #e2e8f0;
+  --muted-text: #64748b;
+  --border: #cbd5e1;
+  --primary-glow: rgba(52, 152, 219, 0.25);
+  
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  transition: background-color 0.3s ease, color 0.3s ease;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+.ts-root[data-theme="dark"] {
+  /* Dark theme (neon-dark) */
+  --bg: #0f172a;
+  --text: #e2e8f0;
+  --primary: #10b981;
+  --card: #1e293b;
+  --muted: #334155;
+  --muted-text: #94a3b8;
+  --border: #475569;
+  --primary-glow: rgba(16, 185, 129, 0.25);
+}
+
+.ts-root * {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ts-heading {
+  font-family: 'Outfit', sans-serif;
+}
+
+.ts-root ::selection {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* Custom scrollbar for a polished feel */
+.ts-root::-webkit-scrollbar {
+  width: 8px;
+}
+.ts-root::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+.ts-root::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+.ts-root::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-text);
+}
