@@ -180,10 +180,10 @@ export function VoiceChatCore({
 
   return (
     <div
-      className={`flex h-full min-h-[440px] flex-col overflow-hidden rounded-3xl border bg-white shadow-inner ${className ?? ""}`}
+      className={`flex h-full min-h-[440px] flex-col overflow-hidden rounded-3xl border bg-card shadow-inner ${className ?? ""}`}
     >
       {/* Voice profile selector */}
-      <div className="flex flex-wrap gap-2 border-b bg-white p-4">
+      <div className="flex flex-wrap gap-2 border-b bg-card p-4">
         {PROFILES.map((p) => (
           <button
             key={p.id}
@@ -235,7 +235,7 @@ export function VoiceChatCore({
       </div>
 
       {/* Live status + call control */}
-      <div className="flex flex-col items-center gap-4 border-t bg-white p-6">
+      <div className="flex flex-col items-center gap-4 border-t bg-card p-6">
         <div
           className={`relative flex h-20 w-20 items-center justify-center rounded-full transition-all ${
             status === "thinking"

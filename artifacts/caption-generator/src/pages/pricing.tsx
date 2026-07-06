@@ -3,6 +3,7 @@ import { Sparkles, Check, Zap, Crown, ArrowRight, Loader2, Building2, Coins } fr
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
 import { useAppConfig } from "@/hooks/use-app-config";
 import { LaunchCountdown } from "@/components/launch-countdown";
@@ -166,11 +167,14 @@ export default function PricingPage({ onBack }: PricingPageProps) {
               <p className="text-xs text-muted-foreground font-medium tracking-[0.2em] uppercase">Caption Atelier</p>
             </div>
           </div>
-          {onBack && (
-            <Button variant="ghost" onClick={onBack} className="font-semibold text-muted-foreground">
-              ← Back
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {onBack && (
+              <Button variant="ghost" onClick={onBack} className="font-semibold text-muted-foreground">
+                ← Back
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 

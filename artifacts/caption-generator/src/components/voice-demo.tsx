@@ -12,7 +12,7 @@ export function VoiceDemo({ basePath, onSignUp }: VoiceDemoProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-3xl border-2 border-primary/15 bg-white p-6 shadow-xl shadow-primary/5 sm:p-8">
+    <div className="rounded-3xl border-2 border-primary/15 bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="relative">
           <div className="absolute inset-0 scale-150 rounded-full bg-primary/15 blur-2xl" />

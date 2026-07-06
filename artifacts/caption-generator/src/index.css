@@ -94,62 +94,62 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* BRIGHT LUXURY "ATELIER" THEME — alabaster canvas, refined champagne-gold accents */
+/* THEME — light: cool slate canvas + azure blue accents. Dark override lives in .dark below (deep slate + emerald). */
 :root {
-  --button-outline: rgba(197,168,128, .28);
-  --badge-outline: rgba(197,168,128, .18);
+  --button-outline: rgba(44,62,80, .16);
+  --badge-outline: rgba(44,62,80, .12);
 
   --opaque-button-border-intensity: -8;
 
-  --elevate-1: rgba(30,25,20, .025);
-  --elevate-2: rgba(30,25,20, .05);
+  --elevate-1: rgba(44,62,80, .03);
+  --elevate-2: rgba(44,62,80, .06);
 
-  /* #FAFAFA alabaster canvas */
-  --background: 0 0% 98%;
-  --foreground: 30 8% 12%;
-  --border: 35 15% 89%;
+  /* #f4f7f6 cool off-white canvas */
+  --background: 210 20% 96%;
+  --foreground: 210 29% 24%;
+  --border: 213 27% 84%;
   --card: 0 0% 100%;
-  --card-foreground: 30 8% 12%;
-  --card-border: 35 30% 86%;
+  --card-foreground: 210 29% 24%;
+  --card-border: 213 27% 84%;
   --sidebar: 0 0% 100%;
-  --sidebar-foreground: 30 8% 12%;
-  --sidebar-border: 35 15% 89%;
-  --sidebar-primary: 35 38% 64%;
-  --sidebar-primary-foreground: 30 15% 16%;
-  --sidebar-accent: 35 25% 94%;
-  --sidebar-accent-foreground: 30 8% 15%;
-  --sidebar-ring: 35 38% 64%;
+  --sidebar-foreground: 210 29% 24%;
+  --sidebar-border: 213 27% 84%;
+  --sidebar-primary: 204 70% 53%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 204 70% 94%;
+  --sidebar-accent-foreground: 210 29% 24%;
+  --sidebar-ring: 204 70% 53%;
   --popover: 0 0% 100%;
-  --popover-foreground: 30 8% 12%;
-  --popover-border: 35 15% 88%;
+  --popover-foreground: 210 29% 24%;
+  --popover-border: 213 27% 84%;
 
-  /* #C5A880 refined champagne gold */
-  --primary: 35 38% 64%;
-  --primary-foreground: 30 18% 15%;
+  /* #3498db azure blue */
+  --primary: 204 70% 53%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 35 28% 93%;
-  --secondary-foreground: 30 10% 18%;
+  --secondary: 214 32% 91%;
+  --secondary-foreground: 210 29% 24%;
 
-  --muted: 35 12% 95%;
-  --muted-foreground: 30 6% 42%;
+  --muted: 214 32% 93%;
+  --muted-foreground: 215 16% 47%;
 
-  --accent: 35 40% 88%;
-  --accent-foreground: 30 15% 18%;
+  --accent: 204 70% 92%;
+  --accent-foreground: 210 29% 24%;
 
-  --destructive: 0 65% 52%;
+  --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 35 15% 85%;
-  --ring: 35 38% 64%;
+  --input: 213 27% 84%;
+  --ring: 204 70% 53%;
 
-  --chart-1: 35 38% 64%;
-  --chart-2: 35 45% 55%;
-  --chart-3: 30 35% 45%;
-  --chart-4: 35 20% 75%;
-  --chart-5: 30 8% 60%;
+  --chart-1: 204 70% 53%;
+  --chart-2: 160 84% 39%;
+  --chart-3: 190 80% 45%;
+  --chart-4: 217 33% 60%;
+  --chart-5: 215 16% 47%;
 
-  --app-font-sans: 'Inter', system-ui, sans-serif;
-  --app-font-serif: 'Playfair Display', Georgia, serif;
+  --app-font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --app-font-serif: 'Outfit', system-ui, sans-serif;
   --app-font-mono: 'Space Mono', monospace;
 
   --radius: 1rem;
@@ -174,17 +174,83 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
+/* DARK — deep slate canvas + emerald accents. Derived *-border tokens above auto-adapt from --primary. */
+.dark {
+  --button-outline: rgba(255,255,255, .12);
+  --badge-outline: rgba(255,255,255, .10);
+
+  --elevate-1: rgba(255,255,255, .04);
+  --elevate-2: rgba(255,255,255, .08);
+
+  /* #0f172a deep slate canvas */
+  --background: 222 47% 11%;
+  --foreground: 214 32% 91%;
+  --border: 215 19% 35%;
+  --card: 217 33% 17%;
+  --card-foreground: 214 32% 91%;
+  --card-border: 215 19% 35%;
+  --sidebar: 217 33% 17%;
+  --sidebar-foreground: 214 32% 91%;
+  --sidebar-border: 215 19% 35%;
+  --sidebar-primary: 160 84% 39%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 217 33% 24%;
+  --sidebar-accent-foreground: 214 32% 91%;
+  --sidebar-ring: 160 84% 39%;
+  --popover: 217 33% 17%;
+  --popover-foreground: 214 32% 91%;
+  --popover-border: 215 19% 35%;
+
+  /* #10b981 emerald */
+  --primary: 160 84% 39%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 215 25% 27%;
+  --secondary-foreground: 214 32% 91%;
+
+  --muted: 215 25% 27%;
+  --muted-foreground: 215 20% 65%;
+
+  --accent: 217 33% 24%;
+  --accent-foreground: 214 32% 91%;
+
+  --destructive: 0 63% 50%;
+  --destructive-foreground: 0 0% 100%;
+
+  --input: 215 19% 35%;
+  --ring: 160 84% 39%;
+
+  --chart-1: 160 84% 39%;
+  --chart-2: 173 80% 40%;
+  --chart-3: 204 70% 53%;
+  --chart-4: 190 80% 45%;
+  --chart-5: 215 20% 65%;
+}
+
 @layer base {
   * {
     @apply border-border;
   }
 
+  /* Smooth theme flip for themed properties. Elements with Tailwind transition-*
+     utilities override this with their own transition-property. */
+  @media (prefers-reduced-motion: no-preference) {
+    *,
+    ::before,
+    ::after {
+      transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+      transition-duration: 0.25s;
+      transition-timing-function: ease;
+    }
+  }
+
   body {
     @apply font-sans antialiased bg-background text-foreground;
     background-image:
-      radial-gradient(ellipse 90% 55% at 50% -15%, rgba(197, 168, 128, 0.10), transparent),
-      radial-gradient(circle at 100% 0%, rgba(197, 168, 128, 0.05), transparent 45%);
+      radial-gradient(ellipse 90% 55% at 50% -15%, hsl(var(--primary) / 0.10), transparent),
+      radial-gradient(circle at 100% 0%, hsl(var(--primary) / 0.06), transparent 45%);
     background-attachment: fixed;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 }
 
@@ -192,22 +258,19 @@
   /* Soft premium border + shadow for luxury cards */
   .luxe-border {
     box-shadow:
-      inset 0 0 0 1px hsl(35 30% 80% / 0.5),
+      inset 0 0 0 1px hsl(var(--border) / 0.6),
       var(--shadow-lg);
   }
   .luxe-border-strong {
     box-shadow:
-      inset 0 0 0 1px hsl(35 38% 64% / 0.55),
-      0 0 40px -18px hsl(35 45% 55% / 0.35),
+      inset 0 0 0 1px hsl(var(--primary) / 0.5),
+      0 0 40px -18px hsl(var(--primary) / 0.35),
       var(--shadow-xl);
   }
-  /* Champagne gold gradient text for display headlines (tuned for white bg) */
+  /* Accent color for display headlines — adapts to the active theme's primary. */
   .gold-text {
-    background: linear-gradient(135deg, hsl(35 46% 52%), hsl(35 44% 46%) 55%, hsl(30 40% 38%));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
+    color: hsl(var(--primary));
+    -webkit-text-fill-color: currentColor;
   }
   .font-display {
     font-family: var(--app-font-serif);

@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CopyButton } from "@/components/copy-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { VoiceDemo } from "@/components/voice-demo";
 import { useToast } from "@/hooks/use-toast";
 import { useAppConfig } from "@/hooks/use-app-config";
@@ -77,7 +78,7 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-white text-foreground">
+    <div className="min-h-[100dvh] bg-background text-foreground">
       <header className="border-b bg-card/80 backdrop-blur py-5 px-6 sm:px-12 sticky top-0 z-20 shadow-sm">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -90,6 +91,7 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" className="font-semibold" onClick={() => goTo("/sign-in")}>
               Sign in
             </Button>
@@ -255,7 +257,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <section className="border-t bg-white">
+      <section className="border-t bg-card">
         <div className="mx-auto max-w-3xl px-6 py-16 sm:px-12 lg:py-24">
           <div className="mb-8 text-center">
             <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 text-sm font-bold">

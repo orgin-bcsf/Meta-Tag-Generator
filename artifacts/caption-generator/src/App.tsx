@@ -41,41 +41,41 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "hsl(35 38% 64%)",
-    colorForeground: "hsl(30 8% 12%)",
-    colorMutedForeground: "hsl(30 6% 42%)",
-    colorDanger: "hsl(0 65% 52%)",
-    colorBackground: "hsl(0 0% 100%)",
-    colorInput: "hsl(0 0% 100%)",
-    colorInputForeground: "hsl(30 8% 12%)",
-    colorNeutral: "hsl(35 15% 85%)",
-    fontFamily: "'Inter', sans-serif",
+    colorPrimary: "hsl(var(--primary))",
+    colorForeground: "hsl(var(--foreground))",
+    colorMutedForeground: "hsl(var(--muted-foreground))",
+    colorDanger: "hsl(var(--destructive))",
+    colorBackground: "hsl(var(--card))",
+    colorInput: "hsl(var(--background))",
+    colorInputForeground: "hsl(var(--foreground))",
+    colorNeutral: "hsl(var(--border))",
+    fontFamily: "'Plus Jakarta Sans', sans-serif",
     borderRadius: "1rem",
   },
   elements: {
     rootBox: "w-full flex justify-center",
-    cardBox: "bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl ring-1 ring-[hsl(35_30%_86%/0.8)]",
+    cardBox: "bg-card rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl ring-1 ring-border",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-[hsl(30_8%_12%)] font-bold",
-    headerSubtitle: "text-[hsl(30_6%_42%)]",
-    socialButtonsBlockButtonText: "text-[hsl(30_8%_12%)] font-semibold",
-    formFieldLabel: "text-[hsl(30_8%_12%)] font-semibold",
-    footerActionLink: "text-[hsl(30_38%_45%)] font-bold",
-    footerActionText: "text-[hsl(30_6%_42%)]",
-    dividerText: "text-[hsl(30_6%_42%)]",
-    identityPreviewEditButton: "text-[hsl(30_38%_45%)]",
+    headerTitle: "text-foreground font-bold",
+    headerSubtitle: "text-muted-foreground",
+    socialButtonsBlockButtonText: "text-foreground font-semibold",
+    formFieldLabel: "text-foreground font-semibold",
+    footerActionLink: "text-primary font-bold",
+    footerActionText: "text-muted-foreground",
+    dividerText: "text-muted-foreground",
+    identityPreviewEditButton: "text-primary",
     formFieldSuccessText: "text-green-600",
-    alertText: "text-[hsl(30_8%_12%)]",
+    alertText: "text-foreground",
     logoBox: "mb-2",
     logoImage: "h-10 w-auto",
-    socialButtonsBlockButton: "border border-[hsl(35_15%_85%)] hover:border-[hsl(35_38%_64%)] transition-colors",
-    formButtonPrimary: "bg-[hsl(35_38%_64%)] text-[hsl(30_18%_15%)] hover:bg-[hsl(35_38%_58%)] font-bold transition-colors",
-    formFieldInput: "border border-[hsl(35_15%_85%)] focus:border-[hsl(35_38%_64%)]",
+    socialButtonsBlockButton: "border border-border hover:border-primary transition-colors",
+    formButtonPrimary: "bg-primary text-primary-foreground hover:opacity-90 font-bold transition-opacity",
+    formFieldInput: "border border-input focus:border-primary",
     footerAction: "bg-transparent",
-    dividerLine: "bg-[hsl(35_15%_88%)]",
-    alert: "bg-[hsl(0_65%_52%/0.08)] border border-[hsl(0_65%_52%/0.25)]",
-    otpCodeFieldInput: "border border-[hsl(35_15%_85%)]",
+    dividerLine: "bg-border",
+    alert: "bg-destructive/10 border border-destructive/25",
+    otpCodeFieldInput: "border border-input",
     formFieldRow: "gap-2",
     main: "gap-5",
   },
@@ -87,19 +87,19 @@ function AuthLayout({ children }: { children: ReactNode }) {
       {/* Ambient animated champagne-gold background */}
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[hsl(35_65%_70%/0.35)] blur-3xl"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-primary/25 blur-3xl"
         animate={{ x: [0, 40, 0], y: [0, 30, 0], scale: [1, 1.12, 1] }}
         transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-[hsl(30_55%_74%/0.3)] blur-3xl"
+        className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-primary/20 blur-3xl"
         animate={{ x: [0, -30, 0], y: [0, -40, 0], scale: [1, 1.15, 1] }}
         transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 rounded-full bg-[hsl(42_75%_80%/0.25)] blur-3xl"
+        className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 rounded-full bg-accent/60 blur-3xl"
         animate={{ x: [0, 50, -20, 0], y: [0, -30, 20, 0] }}
         transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
       />
@@ -108,7 +108,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white/95 shadow-xl ring-1 ring-[hsl(35_30%_86%/0.8)] backdrop-blur-sm lg:grid-cols-2"
+        className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl bg-card/95 shadow-xl ring-1 ring-border backdrop-blur-sm lg:grid-cols-2"
       >
         <div className="relative order-first aspect-video min-w-0 bg-black lg:aspect-auto lg:min-h-full">
           <iframe
