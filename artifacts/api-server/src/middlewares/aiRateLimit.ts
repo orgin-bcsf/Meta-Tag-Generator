@@ -65,10 +65,12 @@ export const voiceChatRateLimit = rateLimit({
 
 // Public, unauthenticated voice-chat demo on the landing page. Each turn runs
 // transcription + gpt-audio, so keep the anonymous per-IP budget very low to
-// bound OpenAI spend from guests before they sign up.
+// bound OpenAI spend from guests before they sign up. Deliberately capped at a
+// short taste (3 replies) so interested guests are nudged to create an account
+// to keep talking, rather than getting an open-ended free demo.
 export const voiceChatDemoRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 6,
+  limit: 3,
   keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : "anonymous"),
   standardHeaders: "draft-8",
   legacyHeaders: false,

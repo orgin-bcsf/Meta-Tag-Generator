@@ -110,6 +110,9 @@ export function VoiceChatCore({
   });
 
   const vad = useVadRecorder({
+    // Snappier turn-taking: finalize the user's turn after ~1s of silence
+    // instead of the default ~1.75s so the AI starts replying sooner.
+    silenceMs: 1000,
     onUtterance: async (blob) => {
       if (!activeRef.current) return;
       if (blob.size === 0) {
