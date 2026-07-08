@@ -257,6 +257,38 @@ export default function LandingPage() {
         </section>
       </main>
 
+      <section className="border-t bg-muted/30">
+        <div className="mx-auto max-w-4xl px-6 py-16 sm:px-12 lg:py-24">
+          <div className="mb-10 text-center space-y-4">
+            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 text-sm font-bold">
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              See how it works
+            </Badge>
+            <h2 className="text-4xl sm:text-5xl font-display font-bold tracking-tight">
+              A quick tour of CapGen
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-xl mx-auto">
+              Watch how you go from a video idea to scroll-stopping captions and hashtags in seconds — before you sign up.
+            </p>
+          </div>
+          <div className="aspect-video overflow-hidden rounded-3xl border-2 bg-black shadow-2xl shadow-primary/10">
+            <iframe
+              src={`${basePath}/capgen-tutorial/`}
+              title="How to use CapGen"
+              className="h-full w-full border-0"
+              allow="autoplay; encrypted-media; fullscreen"
+              loading="lazy"
+            />
+          </div>
+          <div className="mt-8 text-center">
+            <Button size="lg" className="h-14 px-8 text-lg font-bold shadow-lg shadow-primary/25 hover:-translate-y-1 transition-transform" onClick={() => goTo("/sign-up")}>
+              <Crown className="mr-2 h-5 w-5" />
+              Get started free
+            </Button>
+          </div>
+        </div>
+      </section>
+
       <section className="border-t bg-card">
         <div className="mx-auto max-w-3xl px-6 py-16 sm:px-12 lg:py-24">
           <div className="mb-8 text-center">
