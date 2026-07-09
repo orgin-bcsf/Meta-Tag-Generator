@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sparkles, ArrowRight, Loader2, Check, Zap, Crown, Lock } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Check, Zap, Crown, Lock, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,7 @@ export default function LandingPage() {
   const [isPending, setIsPending] = useState(false);
   const [result, setResult] = useState<TryResult | null>(null);
   const [usedFreeTry, setUsedFreeTry] = useState(false);
+  const [showTour, setShowTour] = useState(false);
 
   const launchActive = config?.launchOffer.active ?? false;
   const percentOff = config?.launchOffer.percentOff ?? 40;
@@ -272,13 +273,34 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="aspect-video overflow-hidden rounded-3xl border-2 bg-black shadow-2xl shadow-primary/10">
-            <iframe
-              src={`${basePath}/capgen-tutorial/`}
-              title="How to use CapGen"
-              className="h-full w-full border-0"
-              allow="autoplay; encrypted-media; fullscreen"
-              loading="lazy"
-            />
+            {showTour ? (
+              <iframe
+                src={`${basePath}/capgen-tutorial/`}
+                title="How to use CapGen"
+                className="h-full w-full border-0"
+                allow="autoplay; encrypted-media; fullscreen"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowTour(true)}
+                className="group relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden"
+                aria-label="Play the CapGen tour video"
+                data-testid="button-play-tour"
+              >
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/25 via-background to-background" />
+                <div className="relative z-10 flex items-center gap-3 opacity-90">
+                  <div className="rounded-2xl bg-primary p-2.5 text-primary-foreground shadow-lg rotate-3">
+                    <Sparkles className="h-7 w-7" />
+                  </div>
+                  <span className="font-display text-3xl font-bold tracking-tight text-foreground">CapGen</span>
+                </div>
+                <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/40 transition-transform duration-300 group-hover:scale-110">
+                  <Play className="h-9 w-9 translate-x-0.5 fill-current" />
+                </div>
+                <p className="relative z-10 text-sm font-medium text-muted-foreground">Watch the 60-second tour</p>
+              </button>
+            )}
           </div>
           <div className="mt-8 text-center">
             <Button size="lg" className="h-14 px-8 text-lg font-bold shadow-lg shadow-primary/25 hover:-translate-y-1 transition-transform" onClick={() => goTo("/sign-up")}>
