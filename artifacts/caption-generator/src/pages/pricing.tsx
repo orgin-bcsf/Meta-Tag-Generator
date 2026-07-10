@@ -89,7 +89,17 @@ export default function PricingPage({ onBack }: PricingPageProps) {
         body: JSON.stringify({ priceId }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Checkout failed");
+      if (!res.ok) {
+        if (data.error === "already_subscribed") {
+          toast({
+            title: "You already have an active plan",
+            description: "Manage or change your plan from your dashboard billing settings.",
+          });
+          setLoadingPriceId(null);
+          return;
+        }
+        throw new Error(data.error || "Checkout failed");
+      }
       if (data.url) window.location.href = data.url;
     } catch (err: any) {
       toast({ variant: "destructive", title: "Checkout failed", description: err.message });
@@ -191,6 +201,10 @@ export default function PricingPage({ onBack }: PricingPageProps) {
           <p className="text-xl text-muted-foreground max-w-md mx-auto">
             Unlock unlimited AI-powered captions, hashtags, and thumbnails.
           </p>
+          <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 text-sm font-bold">
+            <Zap className="w-3.5 h-3.5 mr-1.5" />
+            Every plan starts with a 15-day free trial
+          </Badge>
         </div>
 
         {launchActive && config && (
@@ -244,9 +258,9 @@ export default function PricingPage({ onBack }: PricingPageProps) {
                     <span className="text-lg text-muted-foreground font-semibold mb-2">/month</span>
                   </div>
                   {isAnnual && annualDollars != null ? (
-                    <p className="text-muted-foreground font-medium text-sm mt-1">Billed ${fmt(annualDollars)}/year · cancel anytime</p>
+                    <p className="text-muted-foreground font-medium text-sm mt-1">15-day free trial · billed ${fmt(annualDollars)}/year after · cancel anytime</p>
                   ) : (
-                    <p className="text-muted-foreground font-medium text-sm mt-1">Cancel anytime, no hidden fees</p>
+                    <p className="text-muted-foreground font-medium text-sm mt-1">15-day free trial · cancel anytime, no hidden fees</p>
                   )}
                   {premiumDiscounted != null && premiumBilled != null && (
                     <p className="text-sm font-bold text-primary mt-2">
@@ -284,7 +298,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
                 ) : fetchingProducts ? (
                   <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading…</>
                 ) : (
-                  <>Start Premium<ArrowRight className="ml-2 h-5 w-5" /></>
+                  <>Start 15-day free trial<ArrowRight className="ml-2 h-5 w-5" /></>
                 )}
               </Button>
             </CardContent>
@@ -302,7 +316,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
                     </span>
                     <span className="text-lg text-muted-foreground font-semibold mb-2">/month</span>
                   </div>
-                  <p className="text-muted-foreground font-medium text-sm mt-1">Unlimited + priority · cancel anytime</p>
+                  <p className="text-muted-foreground font-medium text-sm mt-1">15-day free trial · unlimited + priority · cancel anytime</p>
                   {agencyDiscounted != null && agencyDollars != null && (
                     <p className="text-sm font-bold text-primary mt-2">
                       First payment{" "}
@@ -338,7 +352,7 @@ export default function PricingPage({ onBack }: PricingPageProps) {
                 {loadingPriceId === agency?.id ? (
                   <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Opening checkout…</>
                 ) : (
-                  <>Start Agency<ArrowRight className="ml-2 h-5 w-5" /></>
+                  <>Start free trial<ArrowRight className="ml-2 h-5 w-5" /></>
                 )}
               </Button>
             </CardContent>

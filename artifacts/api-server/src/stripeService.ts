@@ -17,6 +17,7 @@ export class StripeService {
     successUrl: string,
     cancelUrl: string,
     couponId?: string,
+    trialDays?: number,
   ) {
     const stripe = await getUncachableStripeClient();
     return await stripe.checkout.sessions.create({
@@ -24,10 +25,27 @@ export class StripeService {
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
+      ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}),
       success_url: successUrl,
       cancel_url: cancelUrl,
       ...(couponId ? { discounts: [{ coupon: couponId }] } : {}),
     });
+  }
+
+  // Snapshot of a customer's subscription history, used to gate free trials
+  // (first-ever subscription only) and to block duplicate subscriptions.
+  async getSubscriptionSnapshot(customerId: string) {
+    const stripe = await getUncachableStripeClient();
+    const subs = await stripe.subscriptions.list({
+      customer: customerId,
+      status: 'all',
+      limit: 100,
+    });
+    const currentStatuses = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
+    return {
+      hasCurrent: subs.data.some((s) => currentStatuses.has(s.status)),
+      everSubscribed: subs.data.length > 0,
+    };
   }
 
   // One-time purchase of a caption credit pack. The clerkId and credit amount
@@ -220,6 +238,31 @@ export class StripeService {
       logger.error({ stripeCustomerId }, 'No user found for Stripe customer ID during cancellation');
       return;
     }
+
+    // Only downgrade if the customer has no other live subscription — a
+    // cancelled duplicate must never strip premium from a still-paying user.
+    try {
+      const stripe = await getUncachableStripeClient();
+      const [active, trialing] = await Promise.all([
+        stripe.subscriptions.list({ customer: stripeCustomerId, status: 'active', limit: 10 }),
+        stripe.subscriptions.list({ customer: stripeCustomerId, status: 'trialing', limit: 10 }),
+      ]);
+      const remaining = [...active.data, ...trialing.data];
+      if (remaining.length > 0) {
+        const keep = remaining[0];
+        const plan = await this.resolvePlanForSubscription(keep.id);
+        await storage.updateUserStripeInfo(user.clerkId, { stripeSubscriptionId: keep.id });
+        await storage.updateUserEntitlement(user.clerkId, { isPremium: true, plan });
+        logger.info(
+          { clerkId: user.clerkId, subscriptionId: keep.id, plan },
+          'Subscription cancelled but another live subscription remains; premium kept',
+        );
+        return;
+      }
+    } catch (err) {
+      logger.error({ err, stripeCustomerId }, 'Failed to check remaining subscriptions; proceeding with downgrade');
+    }
+
     await storage.updateUserStripeInfo(user.clerkId, { stripeSubscriptionId: undefined });
     await storage.updateUserEntitlement(user.clerkId, { isPremium: false, plan: 'free' });
     logger.info({ clerkId: user.clerkId }, 'User downgraded from premium');

@@ -61,6 +61,15 @@ router.post('/stripe/checkout', requireAuth, async (req: any, res): Promise<void
     const host = req.headers.host ?? process.env.REPLIT_DOMAINS?.split(',')[0];
     const baseUrl = `https://${host}`;
 
+    // Block duplicate subscriptions and grant the free trial only on a
+    // customer's first-ever subscription (prevents trial farming).
+    const snapshot = await stripeService.getSubscriptionSnapshot(customerId);
+    if (snapshot.hasCurrent) {
+      res.status(409).json({ error: 'already_subscribed' });
+      return;
+    }
+    const trialDays = snapshot.everSubscribed ? undefined : 15;
+
     // Apply the launch discount to the first payment while the offer is live.
     const couponId = isLaunchOfferActive() ? LAUNCH_COUPON_ID : undefined;
 
@@ -70,6 +79,7 @@ router.post('/stripe/checkout', requireAuth, async (req: any, res): Promise<void
       `${baseUrl}/?checkout=success`,
       `${baseUrl}/?checkout=cancelled`,
       couponId,
+      trialDays,
     );
 
     res.json({ url: session.url });
